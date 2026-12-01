@@ -537,6 +537,28 @@ const App = {
     return code;
   },
 
+  _resetRegOtpState(clearCode = false) {
+    if (this._regOtpCooldownTimer) {
+      clearTimeout(this._regOtpCooldownTimer);
+      this._regOtpCooldownTimer = null;
+    }
+    const btn = document.getElementById('btn-send-reg-code');
+    if (btn) {
+      btn.disabled = false;
+      btn.style.opacity = '1';
+      btn.textContent = 'Send Code';
+    }
+    if (clearCode) {
+      const codeInput = document.getElementById('reg-verification-code');
+      if (codeInput) codeInput.value = '';
+    }
+    const statusEl = document.getElementById('reg-code-status');
+    if (statusEl) {
+      statusEl.style.color = '#6B7280';
+      statusEl.textContent = 'Enter your email above and click Send Code to verify before signing up.';
+    }
+  },
+
   switchAuthBox(box) {
     const loginBox = document.getElementById('auth-box-login');
     const regBox = document.getElementById('auth-box-reg');
@@ -546,6 +568,18 @@ const App = {
       if (loginBox) loginBox.style.display = 'none';
       if (regBox) regBox.style.display = 'flex';
       if (authTitle) authTitle.textContent = 'Create Institutional Account';
+
+      const regEmailEl = document.getElementById('reg-email');
+      if (regEmailEl && !regEmailEl.dataset.otpListenerBound) {
+        regEmailEl.dataset.otpListenerBound = '1';
+        regEmailEl.addEventListener('input', () => {
+          const normalized = regEmailEl.value.trim().toLowerCase();
+          if (this._regOtpTargetEmail && normalized !== this._regOtpTargetEmail) {
+            this._regOtpTargetEmail = '';
+            this._resetRegOtpState(true);
+          }
+        });
+      }
 
       const pendingRef = this.getPendingReferralCode();
       if (pendingRef) {
@@ -5556,19 +5590,33 @@ const App = {
     const firstName = firstNameInput ? String(firstNameInput.value || '').trim() : '';
 
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      if (statusEl) {
+        statusEl.style.color = '#DC2626';
+        statusEl.textContent = 'Please enter a valid email address first.';
+      }
       this.toast('Please enter a valid email address first.', 'warning');
       if (emailInput) emailInput.focus();
       return;
     }
 
-    if (this._regOtpCooldownTimer) {
+    if (this._regOtpCooldownTimer && this._regOtpTargetEmail === email) {
+      this.toast('Please wait for the resend countdown to finish.', 'info');
       return;
     }
+    if (this._regOtpCooldownTimer) {
+      clearTimeout(this._regOtpCooldownTimer);
+      this._regOtpCooldownTimer = null;
+    }
 
+    this._regOtpTargetEmail = email;
     if (btn) {
       btn.disabled = true;
       btn.textContent = 'Sending...';
       btn.style.opacity = '0.7';
+    }
+    if (statusEl) {
+      statusEl.style.color = '#0052FF';
+      statusEl.textContent = `Sending 6-digit verification code to ${email}...`;
     }
 
     try {
@@ -5580,7 +5628,7 @@ const App = {
       if (res && res.success) {
         if (statusEl) {
           statusEl.style.color = '#059669';
-          statusEl.textContent = `Verification code sent to ${email}. Valid for 10 minutes.`;
+          statusEl.textContent = `Verification code sent to ${email}. Check Inbox or Spam (valid 10 min).`;
         }
         this.toast(res.message || 'Verification code sent to your email.', 'success');
         if (codeInput) codeInput.focus();
@@ -5616,6 +5664,10 @@ const App = {
         }
       }
     } catch (e) {
+      if (statusEl) {
+        statusEl.style.color = '#DC2626';
+        statusEl.textContent = 'Network error while sending verification code. Please try again.';
+      }
       this.toast('Network error while sending verification code.', 'error');
       if (btn) {
         btn.disabled = false;
@@ -5952,6 +6004,18 @@ const App = {
     }
   },
 
+  _resetOtpCooldown(btnId, defaultLabel = 'Send Code') {
+    if (this._otpCooldownTimers && this._otpCooldownTimers[btnId]) {
+      clearInterval(this._otpCooldownTimers[btnId]);
+      delete this._otpCooldownTimers[btnId];
+    }
+    const btn = document.getElementById(btnId);
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = defaultLabel;
+    }
+  },
+
   /* Fund Withdrawal PIN Management */
   openChangePinModal() {
     this.closeModal('modal-profile');
@@ -5964,6 +6028,7 @@ const App = {
     if (n) n.value = '';
     if (c) c.value = '';
     if (otp) otp.value = '';
+    this._resetOtpCooldown('btn-send-pin-otp', 'Send Code');
     if (status) {
       status.className = 'av-sec-otp-status';
       status.textContent = 'Click Send Code to receive a 6-digit code on your account email.';
@@ -5973,16 +6038,24 @@ const App = {
   },
 
   toggleForgotPinMode(forceVal) {
+    const prevMode = Boolean(this.state.pinForgotMode);
     this.state.pinForgotMode = typeof forceVal === 'boolean' ? forceVal : !this.state.pinForgotMode;
     const isForgot = Boolean(this.state.pinForgotMode);
     const currGroup = document.getElementById('group-current-pin');
     const toggleBtn = document.getElementById('btn-toggle-forgot-pin');
     const status = document.getElementById('pin-otp-status');
+    const otpInput = document.getElementById('pin-otp');
     if (currGroup) currGroup.style.display = isForgot ? 'none' : 'block';
     if (toggleBtn) toggleBtn.textContent = isForgot ? 'Use current PIN instead' : 'Forgot PIN?';
-    if (status && isForgot) {
+    if (prevMode !== isForgot) {
+      this._resetOtpCooldown('btn-send-pin-otp', 'Send Code');
+      if (otpInput) otpInput.value = '';
+    }
+    if (status) {
       status.className = 'av-sec-otp-status';
-      status.textContent = 'Forgot PIN mode: click Send Code to reset your PIN with a 6-digit email code.';
+      status.textContent = isForgot
+        ? 'Forgot PIN mode: click Send Code to reset your PIN with a 6-digit email code.'
+        : 'Click Send Code to receive a 6-digit code on your account email.';
     }
   },
 
@@ -5990,7 +6063,7 @@ const App = {
     const currentPin = (document.getElementById('pin-current')?.value || '').trim();
     const newPin = (document.getElementById('pin-new')?.value || '').trim();
     const confirmPin = (document.getElementById('pin-confirm')?.value || '').trim();
-    const verificationCode = (document.getElementById('pin-otp')?.value || '').trim();
+    const verificationCode = (document.getElementById('pin-otp')?.value || '').replace(/\s+/g, '').trim();
     const isForgot = Boolean(this.state.pinForgotMode);
     const btn = document.getElementById('btn-save-withdrawal-pin');
 
@@ -6033,6 +6106,7 @@ const App = {
       });
 
       if (res.success) {
+        this._resetOtpCooldown('btn-send-pin-otp', 'Send Code');
         this.toast(res.message || '6-Digit Fund Withdrawal PIN updated successfully!', 'success');
         if (this.state.user) {
           this.state.user.has_withdrawal_pin = true;
@@ -14688,16 +14762,24 @@ STORAGE_BUCKET_MARKETING=marketing-assets
   },
 
   toggleChangePwdForgotMode(forceVal) {
+    const prevMode = Boolean(this.state.changePwdForgotMode);
     this.state.changePwdForgotMode = typeof forceVal === 'boolean' ? forceVal : !this.state.changePwdForgotMode;
     const isForgot = Boolean(this.state.changePwdForgotMode);
     const oldGroup = document.getElementById('chpwd-old-group');
     const toggleBtn = document.getElementById('btn-toggle-forgot-chpwd');
     const statusEl = document.getElementById('chpwd-otp-status');
+    const otpEl = document.getElementById('chpwd-otp');
     if (oldGroup) oldGroup.style.display = isForgot ? 'none' : 'block';
     if (toggleBtn) toggleBtn.textContent = isForgot ? 'Use old password instead' : 'Forgot old password?';
-    if (statusEl && isForgot) {
+    if (prevMode !== isForgot) {
+      this._resetOtpCooldown('btn-send-chpwd-otp', 'Send Code');
+      if (otpEl) otpEl.value = '';
+    }
+    if (statusEl) {
       statusEl.className = 'av-sec-otp-status';
-      statusEl.textContent = 'Forgot password mode: verify using the 6-digit code sent to your account email.';
+      statusEl.textContent = isForgot
+        ? 'Forgot password mode: verify using the 6-digit code sent to your account email.'
+        : 'Click Send Code to receive a 6-digit verification code on your registered email.';
     }
   },
 

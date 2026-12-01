@@ -24,8 +24,10 @@ if (!in_array($action, $allowedActions, true)) {
     sendError('VALIDATION_ERROR', 'Invalid verification action requested.', 400);
 }
 
-$ip = (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown');
-if (!primex_check_email_rate_limit('sec_otp_ip', $ip, 15, 900, 5)) {
+$ip = function_exists('primex_get_client_ip')
+    ? primex_get_client_ip()
+    : (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+if (!primex_check_email_rate_limit('sec_otp_ip', $ip, 30, 900, 3)) {
     sendError('RATE_LIMITED', 'Too many verification code requests from this network. Please wait a few minutes.', 429);
 }
 
@@ -112,9 +114,6 @@ if (!primex_check_email_rate_limit('sec_otp_user', $rateKey, 5, 900, 45)) {
     sendError('RATE_LIMITED', 'Please wait at least 45 seconds before requesting another verification code.', 429);
 }
 
-primex_record_email_rate_attempt('sec_otp_ip', $ip, 15, 900);
-primex_record_email_rate_attempt('sec_otp_user', $rateKey, 5, 900);
-
 $otpRes = primex_issue_scoped_otp($supabase, $action, $targetEmail, 600);
 if (empty($otpRes['success']) || empty($otpRes['code'])) {
     sendError('OTP_GENERATION_FAILED', 'Unable to generate verification code right now. Please try again.', 500);
@@ -126,6 +125,9 @@ if (empty($mailRes['success'])) {
     primex_record_log('EMAIL', 'SECURITY_OTP_SEND_FAILED', 'Failed sending security verification code', ['action' => $action], 'WARNING', $userId, $targetEmail);
     sendError('EMAIL_SEND_FAILED', 'Unable to send verification code email right now. Please try again shortly.', 503);
 }
+
+primex_record_email_rate_attempt('sec_otp_ip', $ip, 30, 900);
+primex_record_email_rate_attempt('sec_otp_user', $rateKey, 5, 900);
 
 primex_record_log('EMAIL', 'SECURITY_OTP_SENT', 'Security verification code dispatched', ['action' => $action], 'INFO', $userId, $targetEmail);
 

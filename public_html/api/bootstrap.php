@@ -57,6 +57,32 @@ function primex_record_log(
 // Disable PHP display_errors to guarantee pristine JSON responses
 error_reporting(E_ALL);
 ini_set('display_errors', '0');
+date_default_timezone_set('UTC');
+
+function primex_get_client_ip(): string {
+    $candidates = [];
+    if (!empty($_SERVER['HTTP_CF_CONNECTING_IP'])) {
+        $candidates[] = (string)$_SERVER['HTTP_CF_CONNECTING_IP'];
+    }
+    if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+        foreach (explode(',', (string)$_SERVER['HTTP_X_FORWARDED_FOR']) as $part) {
+            $candidates[] = $part;
+        }
+    }
+    if (!empty($_SERVER['HTTP_X_REAL_IP'])) {
+        $candidates[] = (string)$_SERVER['HTTP_X_REAL_IP'];
+    }
+    if (!empty($_SERVER['REMOTE_ADDR'])) {
+        $candidates[] = (string)$_SERVER['REMOTE_ADDR'];
+    }
+    foreach ($candidates as $raw) {
+        $ip = trim((string)$raw);
+        if ($ip !== '' && filter_var($ip, FILTER_VALIDATE_IP)) {
+            return $ip;
+        }
+    }
+    return trim((string)($_SERVER['REMOTE_ADDR'] ?? 'unknown')) ?: 'unknown';
+}
 
 // Global headers: JSON format, CORS handling, cache busting
 if (!headers_sent() && !defined('PRIMEX_LOGS_WEB_ENTRY')) {
@@ -322,13 +348,13 @@ function checkWithdrawalPinRateLimit(string $userId): void {
 function recordWithdrawalPinFailure(string $userId): void {
     $supabase = getSupabaseClient();
     $key = withdrawalPinRateLimitKey($userId);
-    $now = gmdate('Y-m-d H:i:s');
+    $now = gmdate('Y-m-d\TH:i:s\Z');
     $res = $supabase->isConfigured()
         ? $supabase->select('security_rate_limits', ['id' => 'eq.' . $key, 'limit' => '1'])
         : ['success' => false];
     $row = $res['success'] ? ($res['data'][0] ?? null) : primex_file_rate_read($key);
     $attempts = (int)($row['failed_attempts'] ?? 0) + 1;
-    $lockedUntil = $attempts >= 3 ? gmdate('Y-m-d H:i:s', time() + 300) : null;
+    $lockedUntil = $attempts >= 3 ? gmdate('Y-m-d\TH:i:s\Z', time() + 300) : null;
     $payload = [
         'id' => $key,
         'user_id' => $userId,
@@ -423,7 +449,7 @@ function extractBearerToken(): ?string {
  * window lock the account/IP combination for 15 minutes.
  */
 function authRateKey(string $email): string {
-    $ip = (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+    $ip = primex_get_client_ip();
     return hash('sha256', 'login|' . strtolower(trim($email)) . '|' . $ip);
 }
 function checkLoginRateLimit(string $email, bool $returnMessage = false): ?string {
@@ -455,13 +481,13 @@ function checkLoginRateLimit(string $email, bool $returnMessage = false): ?strin
 function recordLoginFailure(string $email): void {
     $sb = getSupabaseClient();
     $key = authRateKey($email);
-    $now = gmdate('Y-m-d H:i:s');
+    $now = gmdate('Y-m-d\TH:i:s\Z');
     $res = $sb->isConfigured()
         ? $sb->select('security_rate_limits', ['id' => 'eq.' . $key, 'limit' => '1'])
         : ['success' => false];
     $row = $res['success'] ? ($res['data'][0] ?? null) : primex_file_rate_read($key);
     $attempts = (int)($row['failed_attempts'] ?? 0) + 1;
-    $locked = $attempts >= 5 ? gmdate('Y-m-d H:i:s', time() + 900) : null;
+    $locked = $attempts >= 5 ? gmdate('Y-m-d\TH:i:s\Z', time() + 900) : null;
     $payload = ['id' => $key, 'user_id' => 'ip-login', 'action' => 'login', 'failed_attempts' => $attempts, 'locked_until' => $locked, 'updated_at' => $now];
     primex_file_rate_write($key, $payload);
     if ($res['success']) {
@@ -658,7 +684,7 @@ function primex_create_session(array $userProfile, int $ttlSeconds = 31536000): 
     $sessionId = primex_uuid_v4();
     $now = gmdate('Y-m-d H:i:s');
     $expiresAt = gmdate('Y-m-d H:i:s', time() + $ttlSeconds);
-    $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
+    $ip = primex_get_client_ip();
     $ua = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
     $userId = (string)($userProfile['id'] ?? '');
 

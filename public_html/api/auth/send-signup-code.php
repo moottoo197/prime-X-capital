@@ -36,16 +36,15 @@ if (($existing['success'] && !empty($existing['data'][0])) || primex_find_profil
     sendError('EMAIL_EXISTS', 'An account with this email already exists. Please log in.', 409);
 }
 
-$ip = (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown');
-if (!primex_check_email_rate_limit('signup_otp_ip', $ip, 12, 900, 10)) {
+$ip = function_exists('primex_get_client_ip')
+    ? primex_get_client_ip()
+    : (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+if (!primex_check_email_rate_limit('signup_otp_ip', $ip, 30, 900, 3)) {
     sendError('RATE_LIMITED', 'Too many verification code requests from this network. Please wait a few minutes.', 429);
 }
 if (!primex_check_email_rate_limit('signup_otp_email', $email, 5, 900, 45)) {
     sendError('RATE_LIMITED', 'Please wait at least 45 seconds before requesting another verification code.', 429);
 }
-
-primex_record_email_rate_attempt('signup_otp_ip', $ip, 12, 900);
-primex_record_email_rate_attempt('signup_otp_email', $email, 5, 900);
 
 $otpRes = primex_issue_signup_otp($supabase, $email, 600);
 if (empty($otpRes['success']) || empty($otpRes['code'])) {
@@ -59,6 +58,9 @@ if (empty($mailRes['success'])) {
     primex_record_log('EMAIL', 'SIGNUP_OTP_SEND_FAILED', 'Failed dispatching sign-up verification code', [], 'WARNING', null, $email);
     sendError('EMAIL_SEND_FAILED', 'Unable to send verification email right now. Please verify your email address or try again shortly.', 503);
 }
+
+primex_record_email_rate_attempt('signup_otp_ip', $ip, 30, 900);
+primex_record_email_rate_attempt('signup_otp_email', $email, 5, 900);
 
 primex_record_log('EMAIL', 'SIGNUP_OTP_SENT', 'Sign-up verification code dispatched', ['expires_minutes' => 10], 'INFO', null, $email);
 

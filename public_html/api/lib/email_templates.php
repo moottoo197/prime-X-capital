@@ -136,7 +136,7 @@ if (!function_exists('primex_email_template_signup_code')) {
         $greeting = $recipientName !== '' ? ('Hello ' . $recipientName . ',') : 'Hello,';
         $safeGreeting = primex_email_escape($greeting);
         $safeCode = primex_email_escape($code);
-        $subject = 'Your Prime X Capital verification code';
+        $subject = "Sign-Up Verification — Verification Code ({$code}) | Prime X Capital";
 
         $bodyHtml = ''
             . '<p style="margin:0 0 14px;font-size:14.5px;line-height:1.65;color:#374151;">' . $safeGreeting . '</p>'

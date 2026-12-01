@@ -130,8 +130,8 @@ if (!function_exists('primex_issue_auth_token')) {
             }
         }
 
+        primex_invalidate_file_tokens($type, $userId, $nowIso);
         if (!$storedInDb) {
-            primex_invalidate_file_tokens($type, $userId, $nowIso);
             $path = primex_file_token_path($type, $tokenHash);
             if ($path === null) {
                 return ['success' => false, 'token' => '', 'expires_at' => ''];
@@ -265,9 +265,26 @@ if (!function_exists('primex_consume_auth_token')) {
     }
 }
 
+if (!function_exists('primex_parse_utc_ts')) {
+    function primex_parse_utc_ts(?string $value): int {
+        $raw = trim((string)$value);
+        if ($raw === '') {
+            return 0;
+        }
+        try {
+            $dt = new DateTimeImmutable($raw, new DateTimeZone('UTC'));
+            return $dt->getTimestamp();
+        } catch (Throwable $e) {
+            return strtotime($raw) ?: 0;
+        }
+    }
+}
+
 if (!function_exists('primex_email_rate_key')) {
     function primex_email_rate_key(string $action, string $identifier): string {
-        $ip = (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+        $ip = function_exists('primex_get_client_ip')
+            ? primex_get_client_ip()
+            : (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown');
         return hash('sha256', 'email-action|' . strtolower($action) . '|' . strtolower(trim($identifier)) . '|' . $ip);
     }
 }
@@ -297,16 +314,16 @@ if (!function_exists('primex_check_email_rate_limit')) {
         }
 
         $now = time();
-        $lockedUntil = strtotime((string)($row['locked_until'] ?? '')) ?: 0;
+        $lockedUntil = primex_parse_utc_ts((string)($row['locked_until'] ?? ''));
         if ($lockedUntil > $now) {
             return false;
         }
 
-        $updatedAt = strtotime((string)($row['updated_at'] ?? '')) ?: 0;
+        $updatedAt = primex_parse_utc_ts((string)($row['updated_at'] ?? ''));
         if ($updatedAt > 0 && ($now - $updatedAt) > $windowSeconds) {
             return true;
         }
-        if ($cooldownSeconds > 0 && $updatedAt > 0 && ($now - $updatedAt) < $cooldownSeconds) {
+        if ($cooldownSeconds > 0 && $updatedAt > 0 && ($now - $updatedAt) >= 0 && ($now - $updatedAt) < $cooldownSeconds) {
             return false;
         }
         $attempts = (int)($row['failed_attempts'] ?? 0);
@@ -324,7 +341,7 @@ if (!function_exists('primex_record_email_rate_attempt')) {
         $key = primex_email_rate_key($action, $identifier);
         $sb = getSupabaseClient();
         $now = time();
-        $nowIso = gmdate('Y-m-d H:i:s', $now);
+        $nowIso = gmdate('Y-m-d\TH:i:s\Z', $now);
 
         $res = $sb->isConfigured()
             ? $sb->select('security_rate_limits', ['id' => 'eq.' . $key, 'limit' => '1'])
@@ -333,12 +350,12 @@ if (!function_exists('primex_record_email_rate_attempt')) {
             ? ($res['data'][0] ?? null)
             : (function_exists('primex_file_rate_read') ? primex_file_rate_read($key) : null);
 
-        $prevUpdated = is_array($row) ? (strtotime((string)($row['updated_at'] ?? '')) ?: 0) : 0;
-        $attempts = (is_array($row) && $prevUpdated > 0 && ($now - $prevUpdated) <= $windowSeconds)
+        $prevUpdated = is_array($row) ? primex_parse_utc_ts((string)($row['updated_at'] ?? '')) : 0;
+        $attempts = (is_array($row) && $prevUpdated > 0 && ($now - $prevUpdated) >= 0 && ($now - $prevUpdated) <= $windowSeconds)
             ? ((int)($row['failed_attempts'] ?? 0) + 1)
             : 1;
 
-        $lockedUntil = $attempts >= $maxAttempts ? gmdate('Y-m-d H:i:s', $now + $windowSeconds) : null;
+        $lockedUntil = $attempts >= $maxAttempts ? gmdate('Y-m-d\TH:i:s\Z', $now + $windowSeconds) : null;
         $payload = [
             'id'              => $key,
             'user_id'         => 'email-rate',
@@ -416,8 +433,8 @@ if (!function_exists('primex_issue_signup_otp')) {
             }
         }
 
+        primex_invalidate_file_tokens('signup_otp', $scopeId, $nowIso);
         if (!$storedInDb) {
-            primex_invalidate_file_tokens('signup_otp', $scopeId, $nowIso);
             $fileHash = hash('sha256', $scopeId . '|' . $recordId);
             $path = primex_file_token_path('signup_otp', $fileHash);
             if ($path === null) {
@@ -498,7 +515,7 @@ if (!function_exists('primex_consume_signup_otp')) {
             return ['success' => false, 'error_code' => 'INVALID_VERIFICATION_CODE', 'message' => 'Verification code not found or expired. Click Send Code to receive a new one.'];
         }
 
-        $expTs = strtotime((string)($record['expires_at'] ?? '')) ?: 0;
+        $expTs = primex_parse_utc_ts((string)($record['expires_at'] ?? ''));
         if ($expTs <= time()) {
             return ['success' => false, 'error_code' => 'VERIFICATION_CODE_EXPIRED', 'message' => 'Your verification code has expired. Please click Send Code for a new one.'];
         }
@@ -608,8 +625,8 @@ if (!function_exists('primex_issue_scoped_otp')) {
             }
         }
 
+        primex_invalidate_file_tokens($fileType, $scopeId, $nowIso);
         if (!$storedInDb) {
-            primex_invalidate_file_tokens($fileType, $scopeId, $nowIso);
             $fileHash = hash('sha256', $scopeId . '|' . $recordId);
             $path = primex_file_token_path($fileType, $fileHash);
             if ($path === null) {
@@ -693,7 +710,7 @@ if (!function_exists('primex_consume_scoped_otp')) {
             return ['success' => false, 'error_code' => 'INVALID_VERIFICATION_CODE', 'message' => 'Verification code not found or expired. Click Send Code to receive a new one.'];
         }
 
-        $expTs = strtotime((string)($record['expires_at'] ?? '')) ?: 0;
+        $expTs = primex_parse_utc_ts((string)($record['expires_at'] ?? ''));
         if ($expTs <= time()) {
             return ['success' => false, 'error_code' => 'VERIFICATION_CODE_EXPIRED', 'message' => 'Your verification code has expired. Please click Send Code for a new one.'];
         }

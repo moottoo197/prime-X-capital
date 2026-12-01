@@ -219,33 +219,21 @@ if (!function_exists('primex_log_smtp_error')) {
     }
 }
 
-if (!function_exists('primex_send_smtp_email')) {
-    /**
-     * Send a secure HTML + plain-text email over Hostinger SMTP (SSL 465 or STARTTLS 587).
-     * Never exposes credentials or raw SMTP socket responses in the return array.
-     */
-    function primex_send_smtp_email(
-        string $to,
-        string $subject,
+if (!function_exists('primex_send_smtp_single_attempt')) {
+    function primex_send_smtp_single_attempt(
+        string $toClean,
+        string $subjectClean,
         string $htmlBody,
-        ?array $overrideConfig = null,
-        ?string $textBody = null
+        ?string $textBody,
+        string $host,
+        int $port,
+        string $enc,
+        string $user,
+        string $pass,
+        string $from,
+        string $fromName,
+        ?string $replyTo = null
     ): array {
-        $toClean = primex_sanitize_mail_header($to);
-        if (!filter_var($toClean, FILTER_VALIDATE_EMAIL)) {
-            return ['success' => false, 'message' => 'Invalid recipient email address.', 'error' => 'Invalid recipient email address.'];
-        }
-
-        $cfg = $overrideConfig ?? primex_load_smtp_config();
-        $host = primex_sanitize_mail_header((string)($cfg['host'] ?? ''));
-        $port = (int)($cfg['port'] ?? 465);
-        $enc  = strtolower(trim((string)($cfg['encryption'] ?? 'ssl')));
-        $user = primex_sanitize_mail_header((string)($cfg['user'] ?? ''));
-        $pass = (string)($cfg['pass'] ?? '');
-        $from = primex_sanitize_mail_header((string)($cfg['from'] ?? ''));
-        $fromName = primex_sanitize_mail_header((string)($cfg['from_name'] ?? 'Prime X Capital'));
-        $subjectClean = primex_sanitize_mail_header($subject);
-
         $safeFail = static function (string $stage, string $internalDetail, int $code = 0) use ($host, $port, $enc): array {
             primex_log_smtp_error($stage, $internalDetail, [
                 'host' => $host,
@@ -255,26 +243,12 @@ if (!function_exists('primex_send_smtp_email')) {
             ]);
             return [
                 'success' => false,
+                'stage'   => $stage,
+                'code'    => $code,
                 'message' => 'Email delivery is currently unavailable. Please try again later.',
                 'error'   => 'Email delivery failed.',
             ];
         };
-
-        if ($host === '' || !preg_match('/^[A-Za-z0-9.\-]+$/', $host)) {
-            return $safeFail('CONFIG_HOST', 'SMTP host is empty or invalid');
-        }
-        if ($port < 1 || $port > 65535) {
-            return $safeFail('CONFIG_PORT', 'SMTP port out of range');
-        }
-        if (!in_array($enc, ['ssl', 'tls', 'none'], true)) {
-            return $safeFail('CONFIG_ENC', 'Unsupported SMTP encryption mode');
-        }
-        if ($from === '' || !filter_var($from, FILTER_VALIDATE_EMAIL)) {
-            return $safeFail('CONFIG_FROM', 'Sender email address is missing or invalid');
-        }
-        if ($user === '' || primex_is_placeholder_secret($pass)) {
-            return $safeFail('CONFIG_AUTH', 'SMTP mailbox username or password is not configured');
-        }
 
         $transport = ($enc === 'ssl') ? "ssl://{$host}:{$port}" : "tcp://{$host}:{$port}";
         $ctx = stream_context_create([
@@ -372,12 +346,13 @@ if (!function_exists('primex_send_smtp_email')) {
         $encodedSubject  = '=?UTF-8?B?' . base64_encode($subjectClean) . '?=';
         $messageId = '<' . bin2hex(random_bytes(12)) . '@' . $ehloHost . '>';
         $boundary = 'b1_' . bin2hex(random_bytes(16));
+        $effectiveReplyTo = ($replyTo !== null && filter_var($replyTo, FILTER_VALIDATE_EMAIL)) ? $replyTo : $from;
 
         $headers = [
             'Date: ' . gmdate('D, d M Y H:i:s +0000'),
             "From: {$encodedFromName} <{$from}>",
             "To: <{$toClean}>",
-            "Reply-To: <{$from}>",
+            "Reply-To: <{$effectiveReplyTo}>",
             "Subject: {$encodedSubject}",
             "Message-ID: {$messageId}",
             'MIME-Version: 1.0',
@@ -415,6 +390,104 @@ if (!function_exists('primex_send_smtp_email')) {
         @fclose($socket);
 
         return ['success' => true, 'message' => 'Email sent successfully.'];
+    }
+}
+
+if (!function_exists('primex_send_smtp_email')) {
+    /**
+     * Send a secure HTML + plain-text email over Hostinger SMTP (SSL 465 or STARTTLS 587).
+     * Never exposes credentials or raw SMTP socket responses in the return array.
+     */
+    function primex_send_smtp_email(
+        string $to,
+        string $subject,
+        string $htmlBody,
+        ?array $overrideConfig = null,
+        ?string $textBody = null
+    ): array {
+        $toClean = primex_sanitize_mail_header($to);
+        if (!filter_var($toClean, FILTER_VALIDATE_EMAIL)) {
+            return ['success' => false, 'message' => 'Invalid recipient email address.', 'error' => 'Invalid recipient email address.'];
+        }
+
+        $cfg = $overrideConfig ?? primex_load_smtp_config();
+        $host = primex_sanitize_mail_header((string)($cfg['host'] ?? ''));
+        $port = (int)($cfg['port'] ?? 465);
+        $enc  = strtolower(trim((string)($cfg['encryption'] ?? 'ssl')));
+        $user = primex_sanitize_mail_header((string)($cfg['user'] ?? ''));
+        $pass = (string)($cfg['pass'] ?? '');
+        $from = primex_sanitize_mail_header((string)($cfg['from'] ?? ''));
+        $fromName = primex_sanitize_mail_header((string)($cfg['from_name'] ?? 'Prime X Capital'));
+        $subjectClean = primex_sanitize_mail_header($subject);
+
+        $configFail = static function (string $stage, string $internalDetail) use ($host, $port, $enc): array {
+            primex_log_smtp_error($stage, $internalDetail, [
+                'host' => $host,
+                'port' => $port,
+                'encryption' => $enc,
+                'smtp_code' => 0,
+            ]);
+            return [
+                'success' => false,
+                'message' => 'Email delivery is currently unavailable. Please try again later.',
+                'error'   => 'Email delivery failed.',
+            ];
+        };
+
+        if ($host === '' || !preg_match('/^[A-Za-z0-9.\-]+$/', $host)) {
+            return $configFail('CONFIG_HOST', 'SMTP host is empty or invalid');
+        }
+        if ($port < 1 || $port > 65535) {
+            return $configFail('CONFIG_PORT', 'SMTP port out of range');
+        }
+        if (!in_array($enc, ['ssl', 'tls', 'none'], true)) {
+            return $configFail('CONFIG_ENC', 'Unsupported SMTP encryption mode');
+        }
+        if ($from === '' || !filter_var($from, FILTER_VALIDATE_EMAIL)) {
+            if (filter_var($user, FILTER_VALIDATE_EMAIL)) {
+                $from = $user;
+            } else {
+                return $configFail('CONFIG_FROM', 'Sender email address is missing or invalid');
+            }
+        }
+        if ($user === '' || primex_is_placeholder_secret($pass)) {
+            return $configFail('CONFIG_AUTH', 'SMTP mailbox username or password is not configured');
+        }
+
+        $res = primex_send_smtp_single_attempt($toClean, $subjectClean, $htmlBody, $textBody, $host, $port, $enc, $user, $pass, $from, $fromName);
+        if (!empty($res['success'])) {
+            return $res;
+        }
+
+        $stage = (string)($res['stage'] ?? '');
+        // Automatic Hostinger transport fallback between SSL 465 and STARTTLS 587
+        if (in_array($stage, ['CONNECT', 'GREETING', 'EHLO', 'STARTTLS', 'TLS_HANDSHAKE', 'POST_TLS_EHLO'], true)) {
+            if ($port === 465 && $enc === 'ssl') {
+                $res = primex_send_smtp_single_attempt($toClean, $subjectClean, $htmlBody, $textBody, $host, 587, 'tls', $user, $pass, $from, $fromName);
+            } elseif ($port === 587 && $enc === 'tls') {
+                $res = primex_send_smtp_single_attempt($toClean, $subjectClean, $htmlBody, $textBody, $host, 465, 'ssl', $user, $pass, $from, $fromName);
+            }
+            if (!empty($res['success'])) {
+                return $res;
+            }
+            $stage = (string)($res['stage'] ?? $stage);
+        }
+
+        // If custom From address differs from authenticated SMTP mailbox and SMTP rejects MAIL FROM,
+        // retry using the authenticated mailbox address as sender while keeping Reply-To intact.
+        if (in_array($stage, ['MAIL_FROM', 'SEND_BODY'], true) && strcasecmp($from, $user) !== 0 && filter_var($user, FILTER_VALIDATE_EMAIL)) {
+            $res2 = primex_send_smtp_single_attempt($toClean, $subjectClean, $htmlBody, $textBody, $host, $port, $enc, $user, $pass, $user, $fromName, $from);
+            if (!empty($res2['success'])) {
+                return $res2;
+            }
+            $res = $res2;
+        }
+
+        return [
+            'success' => false,
+            'message' => (string)($res['message'] ?? 'Email delivery is currently unavailable. Please try again later.'),
+            'error'   => (string)($res['error'] ?? 'Email delivery failed.'),
+        ];
     }
 }
 

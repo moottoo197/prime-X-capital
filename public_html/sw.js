@@ -1,5 +1,5 @@
-const CACHE_NAME = "primex-static-v137_notif_kyc_mail_analytics";
-const STATIC_ASSETS = ["/", "/offline.html", "/assets/css/app.css?v=20261126_v137_notif_kyc_mail_analytics", "/assets/js/app.js?v=20261126_v137_notif_kyc_mail_analytics", "/assets/js/chart.js?v=20261126_v137_notif_kyc_mail_analytics", "/assets/js/3d-engine.js?v=20261126_v137_notif_kyc_mail_analytics"];
+const CACHE_NAME = "primex-static-v138_otp_pin_mail_fix";
+const STATIC_ASSETS = ["/", "/offline.html", "/assets/css/app.css?v=20261201_v138_otp_pin_mail_fix", "/assets/js/app.js?v=20261201_v138_otp_pin_mail_fix", "/assets/js/chart.js?v=20261201_v138_otp_pin_mail_fix", "/assets/js/3d-engine.js?v=20261201_v138_otp_pin_mail_fix"];
 
 function fallbackResponse(req) {
   return caches.match(req).then(cached => cached || caches.match("/offline.html")).then(res => {

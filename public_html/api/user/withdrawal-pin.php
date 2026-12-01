@@ -93,12 +93,22 @@ $updRes = $supabase->update('profiles', [
 if (empty($updRes['success'])) {
     $msg = strtolower((string)($updRes['message'] ?? ''));
     if (strpos($msg, 'withdrawal_pin') !== false) {
-        @$supabase->authAdminUpdateUser((string)$user['id'], null, ['has_withdrawal_pin' => true]);
+        // Legacy Supabase schema without withdrawal_pin / withdrawal_pin_hash columns:
+        // primex_save_user_pin_hash() above already persisted the bcrypt hash server-side.
+        @$supabase->update('profiles', [
+            'updated_at' => gmdate('Y-m-d H:i:s')
+        ], ['id' => "eq.{$user['id']}"]);
     } else {
         sendError('PIN_UPDATE_FAILED', 'Unable to save fund withdrawal PIN right now. Please try again.', 502);
     }
-} else {
-    @$supabase->authAdminUpdateUser((string)$user['id'], null, ['has_withdrawal_pin' => true]);
+}
+
+try {
+    $supabase->authAdminUpdateUser((string)$user['id'], [
+        'user_metadata' => ['has_withdrawal_pin' => true]
+    ]);
+} catch (Throwable $e) {
+    // Non-blocking metadata sync; PIN hash is already saved
 }
 
 clearWithdrawalPinFailures((string)$user['id']);
