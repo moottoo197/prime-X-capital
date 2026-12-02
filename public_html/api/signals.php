@@ -384,8 +384,8 @@ foreach ($allSignals as $s) {
     ]);
 }
 
-if (!empty($liveSignals)) {
-    primex_schedule_signal_live_broadcast($supabase, $liveSignals);
+if (!empty($allSignals)) {
+    primex_schedule_signal_live_broadcast($supabase, $allSignals);
 }
 
 sendSuccess([

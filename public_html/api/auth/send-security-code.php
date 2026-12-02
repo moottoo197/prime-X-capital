@@ -50,7 +50,10 @@ if ($action === 'forgot_password') {
         if (!empty($otpRes['success']) && !empty($otpRes['code'])) {
             $firstName = trim((string)($profile['first_name'] ?? ''));
             $tpl = primex_email_template_security_code($firstName, 'Password Reset Verification', (string)$otpRes['code'], 10);
-            $mailRes = primex_send_templated_email($email, $tpl);
+            $mailRes = primex_send_templated_email($email, $tpl, null, [
+                'purpose' => 'forgot_password',
+                'user_id' => (string)($profile['id'] ?? ''),
+            ]);
             primex_record_log(
                 'EMAIL',
                 !empty($mailRes['success']) ? 'FORGOT_PASSWORD_OTP_SENT' : 'FORGOT_PASSWORD_OTP_FAILED',
@@ -120,7 +123,10 @@ if (empty($otpRes['success']) || empty($otpRes['code'])) {
 }
 
 $tpl = primex_email_template_security_code($firstName, $purposeLabel, (string)$otpRes['code'], 10);
-$mailRes = primex_send_templated_email($targetEmail, $tpl);
+$mailRes = primex_send_templated_email($targetEmail, $tpl, null, [
+    'purpose' => $action,
+    'user_id' => $userId,
+]);
 if (empty($mailRes['success'])) {
     primex_record_log('EMAIL', 'SECURITY_OTP_SEND_FAILED', 'Failed sending security verification code', ['action' => $action], 'WARNING', $userId, $targetEmail);
     sendError('EMAIL_SEND_FAILED', 'Unable to send verification code email right now. Please try again shortly.', 503);

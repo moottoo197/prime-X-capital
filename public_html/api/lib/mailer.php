@@ -9,6 +9,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/smtp_analytics.php';
+
 if (!function_exists('primex_sanitize_mail_header')) {
     function primex_sanitize_mail_header(string $value): string {
         return trim(str_replace(["\r", "\n", "\0"], '', $value));
@@ -242,26 +244,44 @@ if (!function_exists('primex_send_smtp_single_attempt')) {
                 'smtp_code' => $code,
             ]);
             return [
-                'success' => false,
-                'stage'   => $stage,
-                'code'    => $code,
-                'message' => 'Email delivery is currently unavailable. Please try again later.',
-                'error'   => 'Email delivery failed.',
+                'success'   => false,
+                'stage'     => $stage,
+                'code'      => $code,
+                'transport' => 'SMTP_' . strtoupper($enc) . '_' . $port,
+                'detail'    => $internalDetail,
+                'message'   => 'Email delivery is currently unavailable. Please try again later.',
+                'error'     => 'Email delivery failed.',
             ];
         };
 
-        $transport = ($enc === 'ssl') ? "ssl://{$host}:{$port}" : "tcp://{$host}:{$port}";
+        $connectHost = $host;
         $ctx = stream_context_create([
             'ssl' => [
-                'verify_peer' => true,
-                'verify_peer_name' => true,
+                'verify_peer'       => true,
+                'verify_peer_name'  => true,
                 'allow_self_signed' => false,
+                'peer_name'         => $host,
+                'SNI_enabled'       => true,
             ]
         ]);
 
         $errno = 0;
         $errstr = '';
+        $transport = ($enc === 'ssl') ? "ssl://{$connectHost}:{$port}" : "tcp://{$connectHost}:{$port}";
         $socket = @stream_socket_client($transport, $errno, $errstr, 15, STREAM_CLIENT_CONNECT, $ctx);
+        if (!$socket) {
+            $ipv4 = @gethostbyname($host);
+            if (is_string($ipv4) && $ipv4 !== '' && $ipv4 !== $host && filter_var($ipv4, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+                $v4Transport = ($enc === 'ssl') ? "ssl://{$ipv4}:{$port}" : "tcp://{$ipv4}:{$port}";
+                $errno2 = 0;
+                $errstr2 = '';
+                $socket = @stream_socket_client($v4Transport, $errno2, $errstr2, 15, STREAM_CLIENT_CONNECT, $ctx);
+                if (!$socket && $errstr2 !== '') {
+                    $errno = $errno2;
+                    $errstr = $errstr2;
+                }
+            }
+        }
         if (!$socket) {
             return $safeFail('CONNECT', "Socket connection error ({$errno}): {$errstr}");
         }
@@ -389,13 +409,96 @@ if (!function_exists('primex_send_smtp_single_attempt')) {
         @fwrite($socket, "QUIT\r\n");
         @fclose($socket);
 
-        return ['success' => true, 'message' => 'Email sent successfully.'];
+        return [
+            'success'   => true,
+            'transport' => 'SMTP_' . strtoupper($enc) . '_' . $port,
+            'stage'     => 'DELIVERED',
+            'code'      => 250,
+            'detail'    => 'SMTP 250 OK',
+            'message'   => 'Email sent successfully.',
+        ];
+    }
+}
+
+if (!function_exists('primex_send_local_mail_fallback')) {
+    function primex_send_local_mail_fallback(
+        string $toClean,
+        string $subjectClean,
+        string $htmlBody,
+        ?string $textBody,
+        string $from,
+        string $fromName
+    ): array {
+        if (!function_exists('mail')) {
+            return ['success' => false, 'stage' => 'LOCAL_MAIL_UNAVAILABLE', 'code' => 0];
+        }
+        if (!filter_var($toClean, FILTER_VALIDATE_EMAIL) || !filter_var($from, FILTER_VALIDATE_EMAIL)) {
+            return ['success' => false, 'stage' => 'LOCAL_MAIL_INVALID_ADDR', 'code' => 0];
+        }
+        $safeFrom = primex_sanitize_mail_header($from);
+        $safeName = primex_sanitize_mail_header($fromName !== '' ? $fromName : 'Prime X Capital');
+        $safeSubject = '=?UTF-8?B?' . base64_encode(primex_sanitize_mail_header($subjectClean)) . '?=';
+        $encodedFromName = '=?UTF-8?B?' . base64_encode($safeName) . '?=';
+        $plainText = ($textBody !== null && trim($textBody) !== '')
+            ? trim($textBody)
+            : primex_html_to_plain_text($htmlBody);
+        $boundary = 'b1_' . bin2hex(random_bytes(16));
+        $ehloHost = preg_replace('/[^A-Za-z0-9.\-]/', '', (string)(parse_url(primex_app_url(), PHP_URL_HOST) ?: 'prime-x-capital.com')) ?: 'prime-x-capital.com';
+        $messageId = '<' . bin2hex(random_bytes(12)) . '@' . $ehloHost . '>';
+
+        $headers = implode("\r\n", [
+            "From: {$encodedFromName} <{$safeFrom}>",
+            "Reply-To: <{$safeFrom}>",
+            "Message-ID: {$messageId}",
+            'MIME-Version: 1.0',
+            "Content-Type: multipart/alternative; boundary=\"{$boundary}\"",
+        ]);
+        $body = implode("\r\n", [
+            "--{$boundary}",
+            'Content-Type: text/plain; charset=UTF-8',
+            'Content-Transfer-Encoding: base64',
+            '',
+            rtrim(chunk_split(base64_encode($plainText))),
+            '',
+            "--{$boundary}",
+            'Content-Type: text/html; charset=UTF-8',
+            'Content-Transfer-Encoding: base64',
+            '',
+            rtrim(chunk_split(base64_encode($htmlBody))),
+            '',
+            "--{$boundary}--",
+        ]);
+
+        $extraParams = preg_match('/^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$/', $safeFrom)
+            ? ('-f' . $safeFrom)
+            : '';
+        $ok = $extraParams !== ''
+            ? @mail($toClean, $safeSubject, $body, $headers, $extraParams)
+            : @mail($toClean, $safeSubject, $body, $headers);
+        if ($ok) {
+            return [
+                'success'   => true,
+                'transport' => 'LOCAL_MAIL',
+                'stage'     => 'DELIVERED',
+                'code'      => 0,
+                'detail'    => 'Delivered via local MTA mail()',
+                'message'   => 'Email sent successfully.',
+            ];
+        }
+        return [
+            'success'   => false,
+            'transport' => 'LOCAL_MAIL',
+            'stage'     => 'LOCAL_MAIL_FAILED',
+            'code'      => 0,
+            'detail'    => 'PHP mail() returned false',
+        ];
     }
 }
 
 if (!function_exists('primex_send_smtp_email')) {
     /**
-     * Send a secure HTML + plain-text email over Hostinger SMTP (SSL 465 or STARTTLS 587).
+     * Send a secure HTML + plain-text email over Hostinger SMTP (SSL 465 or STARTTLS 587)
+     * with a sanitized local MTA fallback if SMTP is temporarily unreachable.
      * Never exposes credentials or raw SMTP socket responses in the return array.
      */
     function primex_send_smtp_email(
@@ -403,11 +506,39 @@ if (!function_exists('primex_send_smtp_email')) {
         string $subject,
         string $htmlBody,
         ?array $overrideConfig = null,
-        ?string $textBody = null
+        ?string $textBody = null,
+        array $meta = []
     ): array {
         $toClean = primex_sanitize_mail_header($to);
+        $subjectClean = primex_sanitize_mail_header($subject);
+
+        $recordOutcome = static function (array $outcome) use ($toClean, $subjectClean, $meta): array {
+            if (empty($meta['skip_analytics']) && function_exists('primex_record_smtp_event')) {
+                primex_record_smtp_event([
+                    'status'          => !empty($outcome['success']) ? 'SENT' : 'FAILED',
+                    'recipient_email' => $toClean,
+                    'subject'         => $subjectClean,
+                    'transport'       => (string)($outcome['transport'] ?? 'SMTP'),
+                    'stage'           => (string)($outcome['stage'] ?? (!empty($outcome['success']) ? 'DELIVERED' : 'UNKNOWN')),
+                    'smtp_code'       => (int)($outcome['code'] ?? 0),
+                    'detail'          => (string)($outcome['detail'] ?? ($outcome['message'] ?? '')),
+                    'meta'            => $meta,
+                ]);
+            }
+            unset($outcome['detail']);
+            return $outcome;
+        };
+
         if (!filter_var($toClean, FILTER_VALIDATE_EMAIL)) {
-            return ['success' => false, 'message' => 'Invalid recipient email address.', 'error' => 'Invalid recipient email address.'];
+            return $recordOutcome([
+                'success'   => false,
+                'transport' => 'VALIDATION',
+                'stage'     => 'VALIDATION',
+                'code'      => 0,
+                'detail'    => 'Invalid recipient email address',
+                'message'   => 'Invalid recipient email address.',
+                'error'     => 'Invalid recipient email address.',
+            ]);
         }
 
         $cfg = $overrideConfig ?? primex_load_smtp_config();
@@ -418,20 +549,23 @@ if (!function_exists('primex_send_smtp_email')) {
         $pass = (string)($cfg['pass'] ?? '');
         $from = primex_sanitize_mail_header((string)($cfg['from'] ?? ''));
         $fromName = primex_sanitize_mail_header((string)($cfg['from_name'] ?? 'Prime X Capital'));
-        $subjectClean = primex_sanitize_mail_header($subject);
 
-        $configFail = static function (string $stage, string $internalDetail) use ($host, $port, $enc): array {
+        $configFail = static function (string $stage, string $internalDetail) use ($host, $port, $enc, $recordOutcome): array {
             primex_log_smtp_error($stage, $internalDetail, [
                 'host' => $host,
                 'port' => $port,
                 'encryption' => $enc,
                 'smtp_code' => 0,
             ]);
-            return [
-                'success' => false,
-                'message' => 'Email delivery is currently unavailable. Please try again later.',
-                'error'   => 'Email delivery failed.',
-            ];
+            return $recordOutcome([
+                'success'   => false,
+                'transport' => 'CONFIG',
+                'stage'     => $stage,
+                'code'      => 0,
+                'detail'    => $internalDetail,
+                'message'   => 'Email delivery is currently unavailable. Please try again later.',
+                'error'     => 'Email delivery failed.',
+            ]);
         };
 
         if ($host === '' || !preg_match('/^[A-Za-z0-9.\-]+$/', $host)) {
@@ -447,28 +581,44 @@ if (!function_exists('primex_send_smtp_email')) {
             if (filter_var($user, FILTER_VALIDATE_EMAIL)) {
                 $from = $user;
             } else {
+                $appHost = parse_url(primex_app_url(), PHP_URL_HOST) ?: 'prime-x-capital.com';
+                $fallbackDomain = preg_replace('/^www\./i', '', preg_replace('/[^A-Za-z0-9.\-]/', '', (string)$appHost)) ?: 'prime-x-capital.com';
+                $localTry = primex_send_local_mail_fallback($toClean, $subjectClean, $htmlBody, $textBody, 'no-reply@' . $fallbackDomain, $fromName);
+                if (!empty($localTry['success'])) {
+                    return $recordOutcome($localTry);
+                }
                 return $configFail('CONFIG_FROM', 'Sender email address is missing or invalid');
             }
         }
         if ($user === '' || primex_is_placeholder_secret($pass)) {
+            $localTry = primex_send_local_mail_fallback($toClean, $subjectClean, $htmlBody, $textBody, $from, $fromName);
+            if (!empty($localTry['success'])) {
+                return $recordOutcome($localTry);
+            }
             return $configFail('CONFIG_AUTH', 'SMTP mailbox username or password is not configured');
         }
 
-        $res = primex_send_smtp_single_attempt($toClean, $subjectClean, $htmlBody, $textBody, $host, $port, $enc, $user, $pass, $from, $fromName);
+        $activePort = $port;
+        $activeEnc = $enc;
+        $res = primex_send_smtp_single_attempt($toClean, $subjectClean, $htmlBody, $textBody, $host, $activePort, $activeEnc, $user, $pass, $from, $fromName);
         if (!empty($res['success'])) {
-            return $res;
+            return $recordOutcome($res);
         }
 
         $stage = (string)($res['stage'] ?? '');
         // Automatic Hostinger transport fallback between SSL 465 and STARTTLS 587
         if (in_array($stage, ['CONNECT', 'GREETING', 'EHLO', 'STARTTLS', 'TLS_HANDSHAKE', 'POST_TLS_EHLO'], true)) {
             if ($port === 465 && $enc === 'ssl') {
-                $res = primex_send_smtp_single_attempt($toClean, $subjectClean, $htmlBody, $textBody, $host, 587, 'tls', $user, $pass, $from, $fromName);
+                $activePort = 587;
+                $activeEnc = 'tls';
+                $res = primex_send_smtp_single_attempt($toClean, $subjectClean, $htmlBody, $textBody, $host, $activePort, $activeEnc, $user, $pass, $from, $fromName);
             } elseif ($port === 587 && $enc === 'tls') {
-                $res = primex_send_smtp_single_attempt($toClean, $subjectClean, $htmlBody, $textBody, $host, 465, 'ssl', $user, $pass, $from, $fromName);
+                $activePort = 465;
+                $activeEnc = 'ssl';
+                $res = primex_send_smtp_single_attempt($toClean, $subjectClean, $htmlBody, $textBody, $host, $activePort, $activeEnc, $user, $pass, $from, $fromName);
             }
             if (!empty($res['success'])) {
-                return $res;
+                return $recordOutcome($res);
             }
             $stage = (string)($res['stage'] ?? $stage);
         }
@@ -476,26 +626,428 @@ if (!function_exists('primex_send_smtp_email')) {
         // If custom From address differs from authenticated SMTP mailbox and SMTP rejects MAIL FROM,
         // retry using the authenticated mailbox address as sender while keeping Reply-To intact.
         if (in_array($stage, ['MAIL_FROM', 'SEND_BODY'], true) && strcasecmp($from, $user) !== 0 && filter_var($user, FILTER_VALIDATE_EMAIL)) {
-            $res2 = primex_send_smtp_single_attempt($toClean, $subjectClean, $htmlBody, $textBody, $host, $port, $enc, $user, $pass, $user, $fromName, $from);
+            $res2 = primex_send_smtp_single_attempt($toClean, $subjectClean, $htmlBody, $textBody, $host, $activePort, $activeEnc, $user, $pass, $user, $fromName, $from);
             if (!empty($res2['success'])) {
-                return $res2;
+                return $recordOutcome($res2);
             }
             $res = $res2;
+            $stage = (string)($res['stage'] ?? $stage);
         }
 
-        return [
-            'success' => false,
-            'message' => (string)($res['message'] ?? 'Email delivery is currently unavailable. Please try again later.'),
-            'error'   => (string)($res['error'] ?? 'Email delivery failed.'),
-        ];
+        if ($overrideConfig === null && in_array($stage, ['CONNECT', 'GREETING', 'EHLO', 'STARTTLS', 'TLS_HANDSHAKE', 'POST_TLS_EHLO'], true)) {
+            $localTry = primex_send_local_mail_fallback($toClean, $subjectClean, $htmlBody, $textBody, $from, $fromName);
+            if (!empty($localTry['success'])) {
+                return $recordOutcome($localTry);
+            }
+        }
+
+        return $recordOutcome([
+            'success'   => false,
+            'transport' => (string)($res['transport'] ?? ('SMTP_' . strtoupper($activeEnc) . '_' . $activePort)),
+            'stage'     => (string)($res['stage'] ?? 'UNKNOWN'),
+            'code'      => (int)($res['code'] ?? 0),
+            'detail'    => (string)($res['detail'] ?? 'SMTP delivery failed'),
+            'message'   => (string)($res['message'] ?? 'Email delivery is currently unavailable. Please try again later.'),
+            'error'     => (string)($res['error'] ?? 'Email delivery failed.'),
+        ]);
     }
 }
 
 if (!function_exists('primex_send_templated_email')) {
-    function primex_send_templated_email(string $to, array $template, ?array $overrideConfig = null): array {
+    function primex_send_templated_email(string $to, array $template, ?array $overrideConfig = null, array $meta = []): array {
         $subject = (string)($template['subject'] ?? 'Prime X Capital Notification');
         $html = (string)($template['html'] ?? '');
         $text = isset($template['text']) ? (string)$template['text'] : null;
-        return primex_send_smtp_email($to, $subject, $html, $overrideConfig, $text);
+        return primex_send_smtp_email($to, $subject, $html, $overrideConfig, $text, $meta);
     }
 }
+
+if (!function_exists('primex_open_authenticated_smtp_session')) {
+    function primex_open_authenticated_smtp_session(string $host, int $port, string $enc, string $user, string $pass): array {
+        $ctx = stream_context_create([
+            'ssl' => [
+                'verify_peer'       => true,
+                'verify_peer_name'  => true,
+                'allow_self_signed' => false,
+                'peer_name'         => $host,
+                'SNI_enabled'       => true,
+            ]
+        ]);
+        $errno = 0;
+        $errstr = '';
+        $transportUri = ($enc === 'ssl') ? "ssl://{$host}:{$port}" : "tcp://{$host}:{$port}";
+        $socket = @stream_socket_client($transportUri, $errno, $errstr, 15, STREAM_CLIENT_CONNECT, $ctx);
+        if (!$socket) {
+            $ipv4 = @gethostbyname($host);
+            if (is_string($ipv4) && $ipv4 !== '' && $ipv4 !== $host && filter_var($ipv4, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+                $v4Uri = ($enc === 'ssl') ? "ssl://{$ipv4}:{$port}" : "tcp://{$ipv4}:{$port}";
+                $errno2 = 0;
+                $errstr2 = '';
+                $socket = @stream_socket_client($v4Uri, $errno2, $errstr2, 15, STREAM_CLIENT_CONNECT, $ctx);
+                if (!$socket && $errstr2 !== '') {
+                    $errno = $errno2;
+                    $errstr = $errstr2;
+                }
+            }
+        }
+        if (!$socket) {
+            return ['ok' => false, 'stage' => 'CONNECT', 'code' => 0, 'detail' => "Socket connection error ({$errno}): {$errstr}"];
+        }
+        stream_set_timeout($socket, 15);
+
+        $closeFail = static function (string $stage, string $detail, int $code = 0) use ($socket): array {
+            @fwrite($socket, "QUIT\r\n");
+            @fclose($socket);
+            return ['ok' => false, 'stage' => $stage, 'code' => $code, 'detail' => $detail];
+        };
+
+        $greet = primex_smtp_read($socket);
+        if ($greet['code'] !== 220) {
+            return $closeFail('GREETING', $greet['raw'] ?: 'No SMTP greeting', $greet['code']);
+        }
+
+        $appHost = parse_url(primex_app_url(), PHP_URL_HOST) ?: '';
+        $ehloHost = preg_replace('/[^A-Za-z0-9.\-]/', '', (string)($appHost ?: ($_SERVER['HTTP_HOST'] ?? 'prime-x-capital.com'))) ?: 'prime-x-capital.com';
+        $ehlo = primex_smtp_cmd($socket, "EHLO {$ehloHost}", [250]);
+        if (!$ehlo['ok']) {
+            $helo = primex_smtp_cmd($socket, "HELO {$ehloHost}", [250]);
+            if (!$helo['ok']) {
+                return $closeFail('EHLO', $ehlo['raw'] ?: $helo['raw'], $ehlo['code']);
+            }
+        }
+
+        if ($enc === 'tls') {
+            $starttls = primex_smtp_cmd($socket, 'STARTTLS', [220]);
+            if (!$starttls['ok']) {
+                return $closeFail('STARTTLS', $starttls['raw'], $starttls['code']);
+            }
+            $cryptoMethod = defined('STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT')
+                ? (STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT | (defined('STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT') ? STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT : 0))
+                : STREAM_CRYPTO_METHOD_TLS_CLIENT;
+            if (!@stream_socket_enable_crypto($socket, true, $cryptoMethod)) {
+                return $closeFail('TLS_HANDSHAKE', 'TLS crypto negotiation failed');
+            }
+            $ehlo2 = primex_smtp_cmd($socket, "EHLO {$ehloHost}", [250]);
+            if (!$ehlo2['ok']) {
+                return $closeFail('POST_TLS_EHLO', $ehlo2['raw'], $ehlo2['code']);
+            }
+        }
+
+        $auth = primex_smtp_cmd($socket, 'AUTH LOGIN', [334]);
+        if ($auth['ok']) {
+            $uRes = primex_smtp_cmd($socket, base64_encode($user), [334]);
+            if (!$uRes['ok']) {
+                return $closeFail('AUTH_USER', $uRes['raw'], $uRes['code']);
+            }
+            $pRes = primex_smtp_cmd($socket, base64_encode($pass), [235]);
+            if (!$pRes['ok']) {
+                return $closeFail('AUTH_PASS', $pRes['raw'], $pRes['code']);
+            }
+        } else {
+            $plain = base64_encode("\0" . $user . "\0" . $pass);
+            $pAuth = primex_smtp_cmd($socket, 'AUTH PLAIN ' . $plain, [235]);
+            if (!$pAuth['ok']) {
+                return $closeFail('AUTH_PLAIN', $pAuth['raw'] ?: $auth['raw'], $pAuth['code']);
+            }
+        }
+
+        return [
+            'ok'        => true,
+            'socket'    => $socket,
+            'ehlo_host' => $ehloHost,
+            'transport' => 'SMTP_' . strtoupper($enc) . '_' . $port,
+        ];
+    }
+}
+
+if (!function_exists('primex_send_smtp_batch')) {
+    /**
+     * Efficiently dispatch a batch of individualized emails over reused authenticated
+     * SMTP sessions (cycling sockets every $chunkSize recipients) with automatic
+     * 465<->587 fallback, single-attempt recovery, and full SMTP analytics logging.
+     */
+    function primex_send_smtp_batch(array $messages, ?array $overrideConfig = null, int $chunkSize = 20): array {
+        $cfg = $overrideConfig ?? primex_load_smtp_config();
+        $host = primex_sanitize_mail_header((string)($cfg['host'] ?? ''));
+        $port = (int)($cfg['port'] ?? 465);
+        $enc  = strtolower(trim((string)($cfg['encryption'] ?? 'ssl')));
+        $user = primex_sanitize_mail_header((string)($cfg['user'] ?? ''));
+        $pass = (string)($cfg['pass'] ?? '');
+        $from = primex_sanitize_mail_header((string)($cfg['from'] ?? ''));
+        $fromName = primex_sanitize_mail_header((string)($cfg['from_name'] ?? 'Prime X Capital'));
+        if ($from === '' && filter_var($user, FILTER_VALIDATE_EMAIL)) {
+            $from = $user;
+        }
+
+        $sentCount = 0;
+        $failedCount = 0;
+        $sentRecipients = [];
+        $failedRecipients = [];
+
+        $canReuseSmtp = (
+            $host !== '' &&
+            preg_match('/^[A-Za-z0-9.\-]+$/', $host) &&
+            $port >= 1 && $port <= 65535 &&
+            in_array($enc, ['ssl', 'tls', 'none'], true) &&
+            $user !== '' &&
+            !primex_is_placeholder_secret($pass) &&
+            filter_var($from, FILTER_VALIDATE_EMAIL)
+        );
+
+        if (!$canReuseSmtp) {
+            foreach ($messages as $item) {
+                $to = (string)($item['to'] ?? '');
+                $subj = (string)($item['subject'] ?? 'Prime X Capital Notification');
+                $html = (string)($item['html'] ?? '');
+                $text = isset($item['text']) ? (string)$item['text'] : null;
+                $meta = is_array($item['meta'] ?? null) ? $item['meta'] : [];
+                $r = primex_send_smtp_email($to, $subj, $html, $cfg, $text, $meta);
+                if (!empty($r['success'])) {
+                    $sentCount++;
+                    $sentRecipients[] = strtolower(trim($to));
+                } else {
+                    $failedCount++;
+                    $failedRecipients[] = ['email' => strtolower(trim($to)), 'stage' => $r['stage'] ?? 'UNKNOWN', 'code' => (int)($r['code'] ?? 0)];
+                }
+            }
+            return [
+                'sent' => $sentCount,
+                'failed' => $failedCount,
+                'sent_recipients' => $sentRecipients,
+                'failed_recipients' => $failedRecipients,
+            ];
+        }
+
+        $openSessionWithFallback = static function () use ($host, &$port, &$enc, $user, $pass): array {
+            $sess = primex_open_authenticated_smtp_session($host, $port, $enc, $user, $pass);
+            if (!empty($sess['ok'])) {
+                return $sess;
+            }
+            $stage = (string)($sess['stage'] ?? '');
+            if (in_array($stage, ['CONNECT', 'GREETING', 'EHLO', 'STARTTLS', 'TLS_HANDSHAKE', 'POST_TLS_EHLO'], true)) {
+                if ($port === 465 && $enc === 'ssl') {
+                    $sess2 = primex_open_authenticated_smtp_session($host, 587, 'tls', $user, $pass);
+                    if (!empty($sess2['ok'])) {
+                        $port = 587;
+                        $enc = 'tls';
+                        return $sess2;
+                    }
+                } elseif ($port === 587 && $enc === 'tls') {
+                    $sess2 = primex_open_authenticated_smtp_session($host, 465, 'ssl', $user, $pass);
+                    if (!empty($sess2['ok'])) {
+                        $port = 465;
+                        $enc = 'ssl';
+                        return $sess2;
+                    }
+                }
+            }
+            return $sess;
+        };
+
+        $chunks = array_chunk($messages, max(1, min(40, $chunkSize)));
+        foreach ($chunks as $chunk) {
+            $session = $openSessionWithFallback();
+            if (empty($session['ok'])) {
+                // Fall back to standard single-send helper per message in this chunk (handles MAIL_FROM & local mail fallback)
+                foreach ($chunk as $item) {
+                    $to = (string)($item['to'] ?? '');
+                    $subj = (string)($item['subject'] ?? 'Prime X Capital Notification');
+                    $html = (string)($item['html'] ?? '');
+                    $text = isset($item['text']) ? (string)$item['text'] : null;
+                    $meta = is_array($item['meta'] ?? null) ? $item['meta'] : [];
+                    $r = primex_send_smtp_email($to, $subj, $html, $cfg, $text, $meta);
+                    if (!empty($r['success'])) {
+                        $sentCount++;
+                        $sentRecipients[] = strtolower(trim($to));
+                    } else {
+                        $failedCount++;
+                        $failedRecipients[] = ['email' => strtolower(trim($to)), 'stage' => $r['stage'] ?? 'UNKNOWN', 'code' => (int)($r['code'] ?? 0)];
+                    }
+                }
+                continue;
+            }
+
+            $socket = $session['socket'];
+            $ehloHost = $session['ehlo_host'];
+            $transportLabel = $session['transport'];
+            $activeSender = $from;
+
+            foreach ($chunk as $idx => $item) {
+                $toClean = primex_sanitize_mail_header((string)($item['to'] ?? ''));
+                $subjectClean = primex_sanitize_mail_header((string)($item['subject'] ?? 'Prime X Capital Notification'));
+                $htmlBody = (string)($item['html'] ?? '');
+                $textBody = isset($item['text']) ? (string)$item['text'] : null;
+                $meta = is_array($item['meta'] ?? null) ? $item['meta'] : [];
+
+                if (!filter_var($toClean, FILTER_VALIDATE_EMAIL)) {
+                    $failedCount++;
+                    $failedRecipients[] = ['email' => strtolower($toClean), 'stage' => 'VALIDATION', 'code' => 0];
+                    if (function_exists('primex_record_smtp_event')) {
+                        primex_record_smtp_event([
+                            'status' => 'FAILED', 'recipient_email' => $toClean, 'subject' => $subjectClean,
+                            'transport' => 'VALIDATION', 'stage' => 'VALIDATION', 'smtp_code' => 0,
+                            'detail' => 'Invalid recipient email address', 'meta' => $meta,
+                        ]);
+                    }
+                    continue;
+                }
+
+                if ($idx > 0 && is_resource($socket)) {
+                    $rset = primex_smtp_cmd($socket, 'RSET', [250]);
+                    if (!$rset['ok']) {
+                        @fclose($socket);
+                        $reopen = $openSessionWithFallback();
+                        if (!empty($reopen['ok'])) {
+                            $socket = $reopen['socket'];
+                            $ehloHost = $reopen['ehlo_host'];
+                            $transportLabel = $reopen['transport'];
+                        } else {
+                            $socket = null;
+                        }
+                    }
+                }
+
+                if (!is_resource($socket)) {
+                    $fallbackRes = primex_send_smtp_email($toClean, $subjectClean, $htmlBody, $cfg, $textBody, $meta);
+                    if (!empty($fallbackRes['success'])) {
+                        $sentCount++;
+                        $sentRecipients[] = strtolower($toClean);
+                    } else {
+                        $failedCount++;
+                        $failedRecipients[] = ['email' => strtolower($toClean), 'stage' => $fallbackRes['stage'] ?? 'UNKNOWN', 'code' => (int)($fallbackRes['code'] ?? 0)];
+                    }
+                    continue;
+                }
+
+                $mailFrom = primex_smtp_cmd($socket, "MAIL FROM:<{$activeSender}>", [250]);
+                if (!$mailFrom['ok'] && strcasecmp($activeSender, $user) !== 0 && filter_var($user, FILTER_VALIDATE_EMAIL)) {
+                    primex_smtp_cmd($socket, 'RSET', [250]);
+                    $activeSender = $user;
+                    $mailFrom = primex_smtp_cmd($socket, "MAIL FROM:<{$activeSender}>", [250]);
+                }
+                if (!$mailFrom['ok']) {
+                    @fwrite($socket, "QUIT\r\n");
+                    @fclose($socket);
+                    $socket = null;
+                    $fallbackRes = primex_send_smtp_email($toClean, $subjectClean, $htmlBody, $cfg, $textBody, $meta);
+                    if (!empty($fallbackRes['success'])) {
+                        $sentCount++;
+                        $sentRecipients[] = strtolower($toClean);
+                    } else {
+                        $failedCount++;
+                        $failedRecipients[] = ['email' => strtolower($toClean), 'stage' => $fallbackRes['stage'] ?? 'MAIL_FROM', 'code' => (int)($fallbackRes['code'] ?? 0)];
+                    }
+                    continue;
+                }
+
+                $rcptTo = primex_smtp_cmd($socket, "RCPT TO:<{$toClean}>", [250, 251]);
+                if (!$rcptTo['ok']) {
+                    primex_log_smtp_error('RCPT_TO', $rcptTo['raw'], ['host' => $host, 'port' => $port, 'encryption' => $enc, 'smtp_code' => $rcptTo['code']]);
+                    $failedCount++;
+                    $failedRecipients[] = ['email' => strtolower($toClean), 'stage' => 'RCPT_TO', 'code' => (int)$rcptTo['code']];
+                    if (function_exists('primex_record_smtp_event')) {
+                        primex_record_smtp_event([
+                            'status' => 'FAILED', 'recipient_email' => $toClean, 'subject' => $subjectClean,
+                            'transport' => $transportLabel, 'stage' => 'RCPT_TO', 'smtp_code' => (int)$rcptTo['code'],
+                            'detail' => $rcptTo['raw'], 'meta' => $meta,
+                        ]);
+                    }
+                    continue;
+                }
+
+                $dataCmd = primex_smtp_cmd($socket, 'DATA', [354]);
+                if (!$dataCmd['ok']) {
+                    @fwrite($socket, "QUIT\r\n");
+                    @fclose($socket);
+                    $socket = null;
+                    $fallbackRes = primex_send_smtp_email($toClean, $subjectClean, $htmlBody, $cfg, $textBody, $meta);
+                    if (!empty($fallbackRes['success'])) {
+                        $sentCount++;
+                        $sentRecipients[] = strtolower($toClean);
+                    } else {
+                        $failedCount++;
+                        $failedRecipients[] = ['email' => strtolower($toClean), 'stage' => $fallbackRes['stage'] ?? 'DATA', 'code' => (int)($fallbackRes['code'] ?? 0)];
+                    }
+                    continue;
+                }
+
+                $plainText = ($textBody !== null && trim($textBody) !== '')
+                    ? trim($textBody)
+                    : primex_html_to_plain_text($htmlBody);
+                $encodedFromName = '=?UTF-8?B?' . base64_encode($fromName) . '?=';
+                $encodedSubject  = '=?UTF-8?B?' . base64_encode($subjectClean) . '?=';
+                $messageId = '<' . bin2hex(random_bytes(12)) . '@' . $ehloHost . '>';
+                $boundary = 'b1_' . bin2hex(random_bytes(16));
+                $effectiveReplyTo = filter_var($from, FILTER_VALIDATE_EMAIL) ? $from : $activeSender;
+
+                $headers = [
+                    'Date: ' . gmdate('D, d M Y H:i:s +0000'),
+                    "From: {$encodedFromName} <{$activeSender}>",
+                    "To: <{$toClean}>",
+                    "Reply-To: <{$effectiveReplyTo}>",
+                    "Subject: {$encodedSubject}",
+                    "Message-ID: {$messageId}",
+                    'MIME-Version: 1.0',
+                    "Content-Type: multipart/alternative; boundary=\"{$boundary}\"",
+                ];
+                $mimeParts = [
+                    "--{$boundary}",
+                    'Content-Type: text/plain; charset=UTF-8',
+                    'Content-Transfer-Encoding: base64',
+                    '',
+                    rtrim(chunk_split(base64_encode($plainText))),
+                    '',
+                    "--{$boundary}",
+                    'Content-Type: text/html; charset=UTF-8',
+                    'Content-Transfer-Encoding: base64',
+                    '',
+                    rtrim(chunk_split(base64_encode($htmlBody))),
+                    '',
+                    "--{$boundary}--",
+                ];
+                $rawMessage = implode("\r\n", $headers) . "\r\n\r\n" . implode("\r\n", $mimeParts) . "\r\n.";
+                $rawMessage = preg_replace('/\r\n\.(?=\r\n)/', "\r\n..", $rawMessage);
+
+                $sent = primex_smtp_cmd($socket, (string)$rawMessage, [250]);
+                if ($sent['ok']) {
+                    $sentCount++;
+                    $sentRecipients[] = strtolower($toClean);
+                    if (function_exists('primex_record_smtp_event')) {
+                        primex_record_smtp_event([
+                            'status' => 'SENT', 'recipient_email' => $toClean, 'subject' => $subjectClean,
+                            'transport' => $transportLabel, 'stage' => 'DELIVERED', 'smtp_code' => 250,
+                            'detail' => 'SMTP 250 OK', 'meta' => $meta,
+                        ]);
+                    }
+                } else {
+                    primex_log_smtp_error('SEND_BODY', $sent['raw'], ['host' => $host, 'port' => $port, 'encryption' => $enc, 'smtp_code' => $sent['code']]);
+                    $failedCount++;
+                    $failedRecipients[] = ['email' => strtolower($toClean), 'stage' => 'SEND_BODY', 'code' => (int)$sent['code']];
+                    if (function_exists('primex_record_smtp_event')) {
+                        primex_record_smtp_event([
+                            'status' => 'FAILED', 'recipient_email' => $toClean, 'subject' => $subjectClean,
+                            'transport' => $transportLabel, 'stage' => 'SEND_BODY', 'smtp_code' => (int)$sent['code'],
+                            'detail' => $sent['raw'], 'meta' => $meta,
+                        ]);
+                    }
+                    @fwrite($socket, "QUIT\r\n");
+                    @fclose($socket);
+                    $socket = null;
+                }
+            }
+
+            if (is_resource($socket)) {
+                @fwrite($socket, "QUIT\r\n");
+                @fclose($socket);
+            }
+        }
+
+        return [
+            'sent'              => $sentCount,
+            'failed'            => $failedCount,
+            'sent_recipients'   => $sentRecipients,
+            'failed_recipients' => $failedRecipients,
+        ];
+    }
+}
+

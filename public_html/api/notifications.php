@@ -40,7 +40,7 @@ if ($supabase->isConfigured()) {
         ],
         'live_signals' => [
             'table' => 'trading_signals',
-            'params' => ['status' => 'in.(PUBLISHED,ACTIVE,SCHEDULED)', 'select' => 'id,symbol,direction,profit_percentage,duration_minutes,daily_slot,status,published_at,scheduled_at,expires_at,created_at', 'order' => 'published_at.desc', 'limit' => '15']
+            'params' => ['status' => 'in.(PUBLISHED,ACTIVE,SCHEDULED)', 'expires_at' => 'gt.' . gmdate('Y-m-d H:i:s'), 'select' => 'id,symbol,direction,profit_percentage,duration_minutes,daily_slot,status,published_at,scheduled_at,expires_at,created_at', 'order' => 'published_at.asc', 'limit' => '40']
         ],
         'stored_notifications' => [
             'table' => 'user_notifications',

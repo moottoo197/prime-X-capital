@@ -39,7 +39,7 @@ if ($currentUser && empty($currentUser['_admin_preview'])) {
     if (!empty($tokenRes['success']) && !empty($tokenRes['token'])) {
         $verifyUrl = primex_app_url() . '/?verify_token=' . rawurlencode($tokenRes['token']);
         $tpl = primex_email_template_verify_email($firstName, $verifyUrl, 24);
-        $mailRes = primex_send_templated_email($targetEmail, $tpl);
+        $mailRes = primex_send_templated_email($targetEmail, $tpl, null, ['purpose' => 'verify_email_link', 'user_id' => $userId]);
         $sent = !empty($mailRes['success']);
     }
     if (!$sent) {
@@ -67,7 +67,7 @@ if ($profile && (!isset($profile['is_active']) || (bool)$profile['is_active']) &
     if (!empty($tokenRes['success']) && !empty($tokenRes['token'])) {
         $verifyUrl = primex_app_url() . '/?verify_token=' . rawurlencode($tokenRes['token']);
         $tpl = primex_email_template_verify_email($firstName, $verifyUrl, 24);
-        $mailRes = primex_send_templated_email($requestedEmail, $tpl);
+        $mailRes = primex_send_templated_email($requestedEmail, $tpl, null, ['purpose' => 'verify_email_link', 'user_id' => $userId]);
         primex_record_log(
             'EMAIL',
             !empty($mailRes['success']) ? 'VERIFICATION_RESENT' : 'VERIFICATION_RESEND_FAILED',

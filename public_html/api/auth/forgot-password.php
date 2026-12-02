@@ -49,7 +49,7 @@ if ($profile && (!isset($profile['is_active']) || (bool)$profile['is_active'])) 
     if (!empty($tokenRes['success']) && !empty($tokenRes['token'])) {
         $resetUrl = primex_app_url() . '/?reset_token=' . rawurlencode($tokenRes['token']);
         $tpl = primex_email_template_reset_password($firstName, $resetUrl, 30);
-        $mailRes = primex_send_templated_email($email, $tpl);
+        $mailRes = primex_send_templated_email($email, $tpl, null, ['purpose' => 'reset_password_link', 'user_id' => $userId]);
 
         primex_record_log(
             'AUTH',

@@ -161,7 +161,7 @@ if (!$alreadyProcessed) {
                 gmdate('Y-m-d H:i:s') . ' UTC',
                 primex_app_url() . '/?view=wallet'
             );
-            $mailRes = primex_send_templated_email($recipientEmail, $tpl);
+            $mailRes = primex_send_templated_email($recipientEmail, $tpl, null, ['purpose' => 'withdrawal_requested', 'user_id' => (string)$user['id']]);
             if (empty($mailRes['success'])) {
                 primex_record_log('EMAIL', 'WITHDRAWAL_REQUEST_MAIL_FAILED', (string)($mailRes['message'] ?? 'Mail delivery failed'), [
                     'withdrawal_id' => $finalWithdrawalId

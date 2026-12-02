@@ -51,7 +51,7 @@ $text = "Prime X Capital SMTP Delivery Test\n\n"
     . "Outbound mail delivery succeeded at {$utcNow}.\n"
     . "Platform URL: {$appUrl}\n";
 
-$mailRes = primex_send_smtp_email($recipient, 'Prime X Capital SMTP Delivery Test', $html, null, $text);
+$mailRes = primex_send_smtp_email($recipient, 'Prime X Capital SMTP Delivery Test', $html, null, $text, ['purpose' => 'smtp_test', 'user_id' => $adminId]);
 if (empty($mailRes['success'])) {
     sendError('SMTP_TEST_FAILED', 'Test email could not be delivered. Check secure server logs for diagnostics.', 502);
 }

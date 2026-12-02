@@ -10,6 +10,8 @@ define('PRIMEX_LOGS_WEB_ENTRY', true);
 
 require_once __DIR__ . '/api/bootstrap.php';
 require_once __DIR__ . '/api/lib/mailer.php';
+require_once __DIR__ . '/api/lib/smtp_analytics.php';
+require_once __DIR__ . '/api/lib/console_purge.php';
 
 $serverLogsFallback = dirname(__DIR__) . '/server/logs.php';
 if (!function_exists('primex_write_log') && is_file($serverLogsFallback)) {
@@ -461,12 +463,110 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     '#ECFDF5'
                 );
                 $text = "Prime X Capital SMTP Delivery Test\n\nOutbound Hostinger SMTP delivery succeeded at {$utcNow}.\nPlatform URL: {$appUrl}\n";
-                $mailRes = primex_send_smtp_email($testTo, 'Prime X Capital · SMTP Delivery Verified', $html, null, $text);
+                $mailRes = primex_send_smtp_email($testTo, 'Prime X Capital · SMTP Delivery Verified', $html, null, $text, [
+                    'purpose' => 'smtp_test',
+                    'user_id' => $adminId,
+                ]);
                 if (!empty($mailRes['success'])) {
                     $flashOk = 'Test email dispatched successfully to ' . $testTo . '. Check your inbox.';
                 } else {
-                    $flashErr = 'SMTP test delivery failed. Check secure server logs (/logs) for connection diagnostics.';
+                    $flashErr = 'SMTP test delivery failed. Check the Failed Emails panel below or secure server logs (/logs) for diagnostics.';
                 }
+            }
+        } elseif ($action === 'purge_entire_admin_panel') {
+            $actorRole = strtoupper(trim((string)($currentUser['role'] ?? 'USER')));
+            $confirmPhrase = strtoupper(trim((string)($_POST['confirm_phrase'] ?? '')));
+            if (!in_array($actorRole, ['SUPER_ADMIN', 'ADMIN'], true)) {
+                $flashErr = 'Full admin panel wipe requires SUPER_ADMIN or ADMIN privileges.';
+            } elseif ($confirmPhrase !== 'CLEAR ALL') {
+                $flashErr = 'Confirmation mismatch. Type CLEAR ALL in the confirmation field to wipe the entire admin panel data.';
+            } else {
+                $res = primex_console_purge_category($supabase, 'entire_admin_panel', $adminId);
+                if (!empty($res['success'])) {
+                    $flashOk = (string)$res['summary'];
+                    primex_record_log('ADMIN', 'CONSOLE_FULL_ADMIN_WIPE', 'Cleared entire admin panel operational data via /console', [
+                        'actor_role' => $actorRole,
+                    ], 'WARNING', $adminId, $adminEmail);
+                } else {
+                    $flashErr = 'Full wipe completed with warnings: ' . (string)($res['error'] ?? 'Unknown error');
+                }
+            }
+        } elseif ($action === 'purge_category') {
+            $category = trim((string)($_POST['category'] ?? ''));
+            $allowedCategories = [
+                'all_users',
+                'all_deposits',
+                'all_withdrawals',
+                'all_kyc',
+                'all_signals',
+                'all_support',
+                'all_wallets_ledger',
+                'all_notifications_logs',
+            ];
+            if (!in_array($category, $allowedCategories, true)) {
+                $flashErr = 'Unsupported bulk clear category.';
+            } else {
+                $res = primex_console_purge_category($supabase, $category, $adminId);
+                if (!empty($res['success'])) {
+                    $flashOk = (string)$res['summary'];
+                    primex_record_log('ADMIN', 'CONSOLE_CATEGORY_PURGE', 'Purged platform category via /console', [
+                        'category' => $category,
+                    ], 'WARNING', $adminId, $adminEmail);
+                } else {
+                    $flashErr = 'Category purge failed: ' . (string)($res['error'] ?? 'Database error');
+                }
+            }
+        } elseif ($action === 'clear_user_data') {
+            $targetUserId = trim((string)($_POST['target_user_id'] ?? ''));
+            $res = primex_console_clear_user_data($supabase, $targetUserId, false, $adminId);
+            if (!empty($res['success'])) {
+                $flashOk = 'Cleared all activity, deposits, withdrawals, KYC, ledger, notifications, support, and balances ($0.00) for ' . (string)($res['email'] ?: $targetUserId) . '. Login account preserved.';
+                primex_record_log('ADMIN', 'CONSOLE_USER_DATA_CLEARED', 'Cleared all user operational data via /console', [
+                    'target_user_id' => $targetUserId,
+                    'target_email' => $res['email'] ?? '',
+                ], 'WARNING', $adminId, $adminEmail);
+            } else {
+                $flashErr = (string)($res['error'] ?? 'Unable to clear user data.');
+            }
+        } elseif ($action === 'delete_user_account') {
+            $targetUserId = trim((string)($_POST['target_user_id'] ?? ''));
+            $res = primex_console_clear_user_data($supabase, $targetUserId, true, $adminId);
+            if (!empty($res['success'])) {
+                $flashOk = 'Permanently deleted user account ' . (string)($res['email'] ?: $targetUserId) . ' and all associated platform records.';
+                primex_record_log('ADMIN', 'CONSOLE_USER_DELETED', 'Deleted user account and data via /console', [
+                    'target_user_id' => $targetUserId,
+                    'target_email' => $res['email'] ?? '',
+                ], 'WARNING', $adminId, $adminEmail);
+                $_POST['inspect_user'] = '';
+                $_GET['inspect_user'] = '';
+            } else {
+                $flashErr = (string)($res['error'] ?? 'Unable to delete user account.');
+            }
+        } elseif ($action === 'clear_user_category') {
+            $targetUserId = trim((string)($_POST['target_user_id'] ?? ''));
+            $userCat = trim((string)($_POST['user_category'] ?? ''));
+            $res = primex_console_clear_user_category($supabase, $targetUserId, $userCat);
+            if (!empty($res['success'])) {
+                $flashOk = 'Cleared ' . (int)($res['deleted'] ?? 0) . ' ' . str_replace('_', ' ', $userCat) . ' record(s) for user ' . $targetUserId . '.';
+                primex_record_log('ADMIN', 'CONSOLE_USER_CATEGORY_CLEARED', 'Cleared user category via /console', [
+                    'target_user_id' => $targetUserId,
+                    'category' => $userCat,
+                ], 'WARNING', $adminId, $adminEmail);
+            } else {
+                $flashErr = (string)($res['error'] ?? 'Unable to clear user category.');
+            }
+        } elseif ($action === 'delete_single_record') {
+            $recordType = trim((string)($_POST['record_type'] ?? ''));
+            $recordId = trim((string)($_POST['record_id'] ?? ''));
+            $res = primex_console_delete_single_record($supabase, $recordType, $recordId);
+            if (!empty($res['success'])) {
+                $flashOk = (string)$res['summary'];
+                primex_record_log('ADMIN', 'CONSOLE_SINGLE_RECORD_DELETED', 'Deleted single record via /console', [
+                    'record_type' => $recordType,
+                    'record_id' => $recordId,
+                ], 'WARNING', $adminId, $adminEmail);
+            } else {
+                $flashErr = (string)($res['error'] ?? 'Unable to delete record.');
             }
         }
     }
@@ -477,6 +577,38 @@ $langOn = ($cfg['FEATURE_LANGUAGE_ENABLED'] !== '0');
 $maintOn = ($cfg['MAINTENANCE_MODE'] === '1');
 $hasSmtpPass = ($cfg['SMTP_PASS'] !== '');
 $envSynced = ($cfg['_env_smtp_configured'] === '1');
+
+$smtpRange = strtolower(trim((string)($_GET['smtp_range'] ?? 'all')));
+if (!in_array($smtpRange, ['all', '24h', '7d', '30d'], true)) {
+    $smtpRange = 'all';
+}
+$smtpPurpose = trim((string)($_GET['smtp_purpose'] ?? 'ALL'));
+$smtpStatus = strtoupper(trim((string)($_GET['smtp_status'] ?? 'ALL')));
+if (!in_array($smtpStatus, ['ALL', 'SENT', 'FAILED'], true)) {
+    $smtpStatus = 'ALL';
+}
+$smtpAnalytics = function_exists('primex_compute_smtp_analytics')
+    ? primex_compute_smtp_analytics($smtpRange, $smtpPurpose, $smtpStatus, 100)
+    : ['totals' => [], 'by_purpose' => [], 'recipients' => [], 'failed_emails' => [], 'recent_emails' => [], 'catalog' => []];
+$smtpTotals = $smtpAnalytics['totals'] ?? [];
+$smtpByPurpose = $smtpAnalytics['by_purpose'] ?? [];
+$smtpRecipients = $smtpAnalytics['recipients'] ?? [];
+$smtpFailed = $smtpAnalytics['failed_emails'] ?? [];
+$smtpRecent = $smtpAnalytics['recent_emails'] ?? [];
+$smtpCatalog = $smtpAnalytics['catalog'] ?? [];
+
+$dataTab = strtolower(trim((string)($_POST['data_tab'] ?? $_GET['data_tab'] ?? 'overview')));
+if (!in_array($dataTab, ['overview', 'users', 'deposits', 'withdrawals', 'kyc', 'signals', 'support'], true)) {
+    $dataTab = 'overview';
+}
+$inspectUserId = trim((string)($_POST['inspect_user'] ?? $_GET['inspect_user'] ?? ''));
+if ($inspectUserId !== '' && !primex_console_valid_id($inspectUserId)) {
+    $inspectUserId = '';
+}
+$userQuery = trim((string)($_POST['user_q'] ?? $_GET['user_q'] ?? ''));
+$dataBrowser = primex_console_load_data_browser($supabase, $dataTab, $inspectUserId, $userQuery);
+$dbCounts = $dataBrowser['counts'] ?? [];
+$inspectedUser = $dataBrowser['inspected'] ?? null;
 ?>
 <!doctype html>
 <html lang="en">
@@ -705,6 +837,161 @@ $envSynced = ($cfg['_env_smtp_configured'] === '1');
       font-size:13.5px;background:#FFF;outline:none;
     }
     .inline-row input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,82,255,.12)}
+
+    /* SMTP Analytics Section */
+    .section-divider{margin-top:24px}
+    .analytics-header{
+      display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;
+      margin-bottom:16px;
+    }
+    .analytics-header h2{margin:0 0 3px;font-size:18px;font-weight:800;letter-spacing:-.01em}
+    .analytics-header p{margin:0;font-size:12.5px;color:var(--muted)}
+    .filter-bar{
+      display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+      background:#FFFFFF;border:1px solid var(--border);border-radius:14px;
+      padding:8px 10px;box-shadow:var(--shadow-sm);
+    }
+    .filter-bar select{
+      min-height:36px;padding:5px 10px;border-radius:9px;
+      border:1px solid var(--border-strong);background:var(--surface);
+      font-size:12.5px;font-weight:600;color:var(--text);outline:none;
+    }
+    .filter-bar select:focus{border-color:var(--blue);background:#FFF}
+    .btn-sm{min-height:36px;padding:6px 12px;border-radius:9px;font-size:12.5px}
+
+    .kpi-grid{
+      display:grid;
+      grid-template-columns:repeat(4,minmax(0,1fr));
+      gap:14px;
+      margin-bottom:18px;
+    }
+    @media (max-width:960px){.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media (max-width:520px){.kpi-grid{grid-template-columns:1fr}}
+    .kpi-card{
+      background:var(--card);border:1px solid var(--border);border-radius:16px;
+      padding:16px 18px;box-shadow:var(--shadow-sm);
+    }
+    .kpi-num{font-size:26px;font-weight:800;letter-spacing:-.02em;color:var(--text);margin:6px 0 3px;line-height:1.15}
+    .kpi-meta{font-size:11.5px;color:var(--muted);line-height:1.4}
+
+    .analytics-grid{
+      display:grid;
+      grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);
+      gap:18px;
+      margin-bottom:18px;
+    }
+    @media (max-width:980px){.analytics-grid{grid-template-columns:1fr}}
+
+    .tbl-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+    table.data-tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+    table.data-tbl th{
+      text-align:left;padding:9px 10px;border-bottom:1px solid var(--border-strong);
+      font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);
+      white-space:nowrap;
+    }
+    table.data-tbl td{
+      padding:10px;border-bottom:1px solid var(--border);vertical-align:middle;color:var(--text-sec);
+    }
+    table.data-tbl tr:last-child td{border-bottom:0}
+    table.data-tbl tr:hover td{background:var(--surface)}
+    .num-cell{font-variant-numeric:tabular-nums;font-weight:700;color:var(--text);white-space:nowrap}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:11.5px}
+    .bar-track{width:68px;height:6px;border-radius:999px;background:#E5E7EB;overflow:hidden;display:inline-block;vertical-align:middle;margin-right:6px}
+    .bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#0052FF,#00B87C)}
+    .empty-state{
+      padding:24px 16px;text-align:center;color:var(--muted);font-size:13px;
+      background:var(--surface);border:1px dashed var(--border-strong);border-radius:14px;
+    }
+    .pill-amber{background:var(--amber-soft);color:#B45309;border:1px solid rgba(217,119,6,.28)}
+
+    /* Data Control Center */
+    .btn-danger{
+      background:linear-gradient(135deg,#E11D48,#DC2626);
+      border-color:#DC2626;color:#FFFFFF;
+      box-shadow:0 6px 16px rgba(220,38,38,.18);
+    }
+    .btn-danger:hover{background:linear-gradient(135deg,#BE123C,#B91C1C);border-color:#B91C1C}
+    .btn-danger-outline{
+      background:#FFF5F5;border-color:#FECACA;color:#B91C1C;
+    }
+    .btn-danger-outline:hover{background:#FEE2E2;border-color:#FCA5A5;color:#991B1B}
+    .btn-xs{min-height:30px;padding:4px 10px;border-radius:8px;font-size:11.5px;font-weight:700}
+
+    .tab-nav{
+      display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+      margin-bottom:18px;padding:6px;background:#FFFFFF;border:1px solid var(--border);
+      border-radius:14px;box-shadow:var(--shadow-sm);
+    }
+    .tab-btn{
+      display:inline-flex;align-items:center;gap:6px;
+      padding:8px 14px;border-radius:10px;font-size:12.5px;font-weight:700;
+      color:var(--text-sec);text-decoration:none;border:1px solid transparent;
+      transition:all .15s ease;
+    }
+    .tab-btn:hover{background:var(--surface);color:var(--text)}
+    .tab-btn.active{background:var(--blue);color:#FFFFFF;box-shadow:0 4px 12px rgba(0,82,255,.20)}
+    .tab-count{
+      display:inline-flex;align-items:center;justify-content:center;
+      min-width:20px;height:20px;padding:0 6px;border-radius:999px;
+      font-size:10.5px;font-weight:800;background:rgba(15,23,42,.08);color:inherit;
+    }
+    .tab-btn.active .tab-count{background:rgba(255,255,255,.22);color:#FFFFFF}
+
+    .danger-hero{
+      background:linear-gradient(135deg,#FFF5F5 0%,#FFFFFF 65%);
+      border:1px solid #FECACA;border-radius:20px;padding:22px;
+      margin-bottom:18px;box-shadow:var(--shadow-md);
+    }
+    .danger-hero-row{
+      display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap;
+    }
+    .danger-confirm-form{
+      display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    }
+    .danger-confirm-form input[type=text]{
+      min-height:42px;padding:8px 13px;border-radius:11px;border:1px solid #FCA5A5;
+      background:#FFFFFF;font-size:13px;font-weight:700;color:#991B1B;width:210px;outline:none;
+    }
+    .danger-confirm-form input[type=text]:focus{border-color:#DC2626;box-shadow:0 0 0 3px rgba(220,38,38,.12)}
+
+    .purge-grid{
+      display:grid;
+      grid-template-columns:repeat(4,minmax(0,1fr));
+      gap:14px;
+      margin-bottom:18px;
+    }
+    @media (max-width:1024px){.purge-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media (max-width:560px){.purge-grid{grid-template-columns:1fr}}
+    .purge-tile{
+      background:var(--card);border:1px solid var(--border);border-radius:16px;
+      padding:16px;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;justify-content:space-between;gap:12px;
+    }
+    .purge-tile h3{margin:0 0 4px;font-size:14px;font-weight:800;color:var(--text)}
+    .purge-tile p{margin:0;font-size:12px;color:var(--muted);line-height:1.45}
+    .purge-tile-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:10px;border-top:1px solid var(--border)}
+    .purge-count{font-size:20px;font-weight:800;color:var(--text);font-variant-numeric:tabular-nums}
+
+    .inspector-box{
+      background:var(--card);border:1px solid rgba(0,82,255,.24);border-radius:20px;
+      padding:20px;margin-bottom:18px;box-shadow:var(--shadow-md);
+    }
+    .inspector-head{
+      display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;
+      padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--border);
+    }
+    .sub-panel-grid{
+      display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px;
+    }
+    @media (max-width:960px){.sub-panel-grid{grid-template-columns:1fr}}
+    .sub-panel{
+      background:var(--surface);border:1px solid var(--border);border-radius:15px;padding:15px;
+    }
+    .sub-panel-head{
+      display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+      margin-bottom:10px;
+    }
+    .sub-panel-head h4{margin:0;font-size:13.5px;font-weight:800;color:var(--text)}
+    .inline-form{display:inline-flex;align-items:center;margin:0}
   </style>
 </head>
 <body>
@@ -722,8 +1009,10 @@ $envSynced = ($cfg['_env_smtp_configured'] === '1');
           <span class="dot" aria-hidden="true"></span>
           <span><?= primex_console_h($currentUser['email'] ?? 'Administrator') ?></span>
         </span>
+        <a class="btn btn-soft" href="#smtp-analytics">SMTP Analytics</a>
+        <a class="btn btn-soft" href="#data-control">Data Control</a>
         <a class="btn" href="/logs">Logs</a>
-        <a class="btn btn-soft" href="/?view=admin">Admin Panel</a>
+        <a class="btn" href="/?view=admin">Admin Panel</a>
         <a class="btn" href="/">Website</a>
       </div>
     </div>
@@ -919,6 +1208,1113 @@ $envSynced = ($cfg['_env_smtp_configured'] === '1');
         </div>
       </section>
     </div>
+
+    <!-- SMTP Email Analytics & Delivery Telemetry -->
+    <section class="section-divider" id="smtp-analytics" aria-label="SMTP Email Analytics">
+      <div class="analytics-header">
+        <div>
+          <h2>SMTP Email Analytics &amp; Delivery Telemetry</h2>
+          <p>Live tracking of total emails delivered, unique users reached, purpose breakdown, live signal dispatches, and failed delivery diagnostics.</p>
+        </div>
+        <form class="filter-bar" method="get" action="/console#smtp-analytics">
+          <select name="smtp_range" aria-label="Timeframe">
+            <option value="all" <?= $smtpRange === 'all' ? 'selected' : '' ?>>All Time</option>
+            <option value="24h" <?= $smtpRange === '24h' ? 'selected' : '' ?>>Last 24 Hours</option>
+            <option value="7d" <?= $smtpRange === '7d' ? 'selected' : '' ?>>Last 7 Days</option>
+            <option value="30d" <?= $smtpRange === '30d' ? 'selected' : '' ?>>Last 30 Days</option>
+          </select>
+          <select name="smtp_purpose" aria-label="Email Purpose">
+            <option value="ALL" <?= $smtpPurpose === 'ALL' ? 'selected' : '' ?>>All Purposes</option>
+            <?php foreach ($smtpCatalog as $pKey => $pLabel): ?>
+              <option value="<?= primex_console_h($pKey) ?>" <?= $smtpPurpose === $pKey ? 'selected' : '' ?>><?= primex_console_h($pLabel) ?></option>
+            <?php endforeach; ?>
+          </select>
+          <select name="smtp_status" aria-label="Delivery Status">
+            <option value="ALL" <?= $smtpStatus === 'ALL' ? 'selected' : '' ?>>Sent &amp; Failed</option>
+            <option value="SENT" <?= $smtpStatus === 'SENT' ? 'selected' : '' ?>>Sent Only</option>
+            <option value="FAILED" <?= $smtpStatus === 'FAILED' ? 'selected' : '' ?>>Failed Only</option>
+          </select>
+          <button type="submit" class="btn btn-primary btn-sm">Apply</button>
+          <a href="/console#smtp-analytics" class="btn btn-sm">Reset</a>
+        </form>
+      </div>
+
+      <!-- Analytics KPI Row -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span class="stat-k">Emails Sent</span>
+            <span class="pill pill-on">Delivered</span>
+          </div>
+          <div class="kpi-num"><?= number_format((int)($smtpTotals['sent'] ?? 0)) ?></div>
+          <div class="kpi-meta">
+            24h: <strong><?= number_format((int)($smtpTotals['sent_24h'] ?? 0)) ?></strong> &middot;
+            7d: <strong><?= number_format((int)($smtpTotals['sent_7d'] ?? 0)) ?></strong> &middot;
+            Live Signals: <strong><?= number_format((int)($smtpTotals['live_signal_sent'] ?? 0)) ?></strong>
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span class="stat-k">Unique Users Reached</span>
+            <span class="pill pill-blue">Recipients</span>
+          </div>
+          <div class="kpi-num"><?= number_format((int)($smtpTotals['unique_users_sent'] ?? 0)) ?></div>
+          <div class="kpi-meta">
+            Total attempted addresses: <strong><?= number_format((int)($smtpTotals['unique_users_total'] ?? 0)) ?></strong>
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span class="stat-k">Failed Emails</span>
+            <span class="pill <?= ((int)($smtpTotals['failed'] ?? 0) > 0) ? 'pill-off' : 'pill-on' ?>">
+              <?= ((int)($smtpTotals['failed'] ?? 0) > 0) ? 'Attention' : 'Healthy' ?>
+            </span>
+          </div>
+          <div class="kpi-num" style="color:<?= ((int)($smtpTotals['failed'] ?? 0) > 0) ? 'var(--red)' : 'var(--text)' ?>;">
+            <?= number_format((int)($smtpTotals['failed'] ?? 0)) ?>
+          </div>
+          <div class="kpi-meta">
+            24h failed: <strong><?= number_format((int)($smtpTotals['failed_24h'] ?? 0)) ?></strong> &middot;
+            7d failed: <strong><?= number_format((int)($smtpTotals['failed_7d'] ?? 0)) ?></strong>
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span class="stat-k">Delivery Rate</span>
+            <span class="pill pill-blue"><?= number_format((int)($smtpTotals['attempted'] ?? 0)) ?> Total</span>
+          </div>
+          <div class="kpi-num"><?= primex_console_h(number_format((float)($smtpTotals['delivery_rate_pct'] ?? 100.0), 1)) ?>%</div>
+          <div class="kpi-meta">
+            Completed vs. failed SMTP/MTA dispatches in selected period
+          </div>
+        </div>
+      </div>
+
+      <!-- Purpose Breakdown & Recipients Summary -->
+      <div class="analytics-grid">
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>Emails by Purpose</h2>
+              <p class="card-sub">Breakdown across OTPs, Live Signals, Deposits, Withdrawals, KYC, and security alerts.</p>
+            </div>
+            <span class="pill pill-blue"><?= count($smtpByPurpose) ?> Categories</span>
+          </div>
+          <?php if (empty($smtpByPurpose)): ?>
+            <div class="empty-state">No outbound email events recorded yet for this timeframe.</div>
+          <?php else: ?>
+            <div class="tbl-wrap">
+              <table class="data-tbl">
+                <thead>
+                  <tr>
+                    <th>Purpose</th>
+                    <th>Sent</th>
+                    <th>Failed</th>
+                    <th>Users</th>
+                    <th>Rate</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <?php foreach ($smtpByPurpose as $pRow): ?>
+                    <?php $ratePct = (float)($pRow['delivery_rate_pct'] ?? 0); ?>
+                    <tr>
+                      <td>
+                        <a href="/console?smtp_range=<?= urlencode($smtpRange) ?>&amp;smtp_purpose=<?= urlencode((string)$pRow['purpose_key']) ?>#smtp-analytics" style="color:var(--text);font-weight:700;text-decoration:none;">
+                          <?= primex_console_h($pRow['purpose_label'] ?? $pRow['purpose_key']) ?>
+                        </a>
+                        <div style="font-size:11px;color:var(--muted);">Last: <?= primex_console_h(substr((string)($pRow['last_ts'] ?? ''), 0, 19)) ?> UTC</div>
+                      </td>
+                      <td class="num-cell" style="color:var(--green);"><?= number_format((int)($pRow['sent'] ?? 0)) ?></td>
+                      <td class="num-cell" style="color:<?= ((int)($pRow['failed'] ?? 0) > 0) ? 'var(--red)' : 'var(--muted)' ?>;"><?= number_format((int)($pRow['failed'] ?? 0)) ?></td>
+                      <td class="num-cell"><?= number_format((int)($pRow['unique_users'] ?? 0)) ?></td>
+                      <td class="num-cell">
+                        <span class="bar-track"><span class="bar-fill" style="width:<?= max(0, min(100, (int)round($ratePct))) ?>%;"></span></span>
+                        <?= primex_console_h(number_format($ratePct, 1)) ?>%
+                      </td>
+                    </tr>
+                  <?php endforeach; ?>
+                </tbody>
+              </table>
+            </div>
+          <?php endif; ?>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>Recipients Summary</h2>
+              <p class="card-sub">Per-user email volume and purposes dispatched (top 100 recipients).</p>
+            </div>
+            <span class="pill pill-blue"><?= count($smtpRecipients) ?> Users</span>
+          </div>
+          <?php if (empty($smtpRecipients)): ?>
+            <div class="empty-state">No recipient delivery records yet for this timeframe.</div>
+          <?php else: ?>
+            <div class="tbl-wrap" style="max-height:380px;overflow-y:auto;">
+              <table class="data-tbl">
+                <thead>
+                  <tr>
+                    <th>User Email</th>
+                    <th>Sent</th>
+                    <th>Failed</th>
+                    <th>Purposes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <?php foreach ($smtpRecipients as $rRow): ?>
+                    <tr>
+                      <td>
+                        <div style="font-weight:700;color:var(--text);word-break:break-all;"><?= primex_console_h($rRow['email'] ?? '') ?></div>
+                        <div style="font-size:11px;color:var(--muted);"><?= primex_console_h(substr((string)($rRow['last_ts'] ?? ''), 0, 19)) ?> UTC</div>
+                      </td>
+                      <td class="num-cell" style="color:var(--green);"><?= number_format((int)($rRow['sent'] ?? 0)) ?></td>
+                      <td class="num-cell" style="color:<?= ((int)($rRow['failed'] ?? 0) > 0) ? 'var(--red)' : 'var(--muted)' ?>;"><?= number_format((int)($rRow['failed'] ?? 0)) ?></td>
+                      <td style="font-size:11.5px;color:var(--text-sec);"><?= primex_console_h($rRow['purposes_summary'] ?? '') ?></td>
+                    </tr>
+                  <?php endforeach; ?>
+                </tbody>
+              </table>
+            </div>
+          <?php endif; ?>
+        </section>
+      </div>
+
+      <!-- Failed Emails Diagnostics Card -->
+      <section class="card" style="margin-bottom:18px;">
+        <div class="card-head">
+          <div>
+            <h2>Failed Email Deliveries</h2>
+            <p class="card-sub">Exact failure stage, SMTP response code, recipient, and purpose for any unsuccessful email dispatch.</p>
+          </div>
+          <span class="pill <?= count($smtpFailed) > 0 ? 'pill-off' : 'pill-on' ?>">
+            <?= count($smtpFailed) ?> Failed
+          </span>
+        </div>
+        <?php if (empty($smtpFailed)): ?>
+          <div class="empty-state">No failed email deliveries recorded in this filter window.</div>
+        <?php else: ?>
+          <div class="tbl-wrap" style="max-height:360px;overflow-y:auto;">
+            <table class="data-tbl">
+              <thead>
+                <tr>
+                  <th>Time (UTC)</th>
+                  <th>Recipient</th>
+                  <th>Purpose</th>
+                  <th>Stage / Code</th>
+                  <th>Transport</th>
+                  <th>Diagnostic Reason</th>
+                </tr>
+              </thead>
+              <tbody>
+                <?php foreach ($smtpFailed as $fRow): ?>
+                  <tr>
+                    <td class="mono" style="white-space:nowrap;"><?= primex_console_h(substr((string)($fRow['ts'] ?? ''), 0, 19)) ?></td>
+                    <td style="font-weight:700;color:var(--text);word-break:break-all;"><?= primex_console_h($fRow['recipient_email'] ?? '') ?></td>
+                    <td><span class="pill pill-amber"><?= primex_console_h($fRow['purpose_label'] ?? 'Other') ?></span></td>
+                    <td class="mono" style="white-space:nowrap;color:var(--red);font-weight:700;">
+                      <?= primex_console_h($fRow['stage'] ?? 'FAILED') ?><?= !empty($fRow['smtp_code']) ? (' · ' . (int)$fRow['smtp_code']) : '' ?>
+                    </td>
+                    <td class="mono" style="white-space:nowrap;"><?= primex_console_h($fRow['transport'] ?? 'SMTP') ?></td>
+                    <td style="font-size:12px;color:var(--text-sec);min-width:200px;"><?= primex_console_h($fRow['detail'] ?? 'Delivery failed') ?></td>
+                  </tr>
+                <?php endforeach; ?>
+              </tbody>
+            </table>
+          </div>
+        <?php endif; ?>
+      </section>
+
+      <!-- Recent Outbound Email Feed -->
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2>Recent Outbound Email Activity</h2>
+            <p class="card-sub">Latest 100 individual email dispatch records (verification codes are masked automatically).</p>
+          </div>
+          <span class="pill pill-blue"><?= count($smtpRecent) ?> Shown</span>
+        </div>
+        <?php if (empty($smtpRecent)): ?>
+          <div class="empty-state">No matching outbound email activity found.</div>
+        <?php else: ?>
+          <div class="tbl-wrap" style="max-height:420px;overflow-y:auto;">
+            <table class="data-tbl">
+              <thead>
+                <tr>
+                  <th>Time (UTC)</th>
+                  <th>Status</th>
+                  <th>Recipient</th>
+                  <th>Purpose</th>
+                  <th>Subject / Reference</th>
+                  <th>Transport</th>
+                </tr>
+              </thead>
+              <tbody>
+                <?php foreach ($smtpRecent as $eRow): ?>
+                  <?php $isSent = strtoupper((string)($eRow['status'] ?? '')) === 'SENT'; ?>
+                  <tr>
+                    <td class="mono" style="white-space:nowrap;"><?= primex_console_h(substr((string)($eRow['ts'] ?? ''), 0, 19)) ?></td>
+                    <td>
+                      <span class="pill <?= $isSent ? 'pill-on' : 'pill-off' ?>">
+                        <?= $isSent ? 'SENT' : 'FAILED' ?>
+                      </span>
+                    </td>
+                    <td style="font-weight:600;color:var(--text);word-break:break-all;"><?= primex_console_h($eRow['recipient_email'] ?? '') ?></td>
+                    <td style="white-space:nowrap;font-weight:600;color:var(--text);"><?= primex_console_h($eRow['purpose_label'] ?? '') ?></td>
+                    <td style="font-size:12px;color:var(--text-sec);min-width:210px;">
+                      <?= primex_console_h($eRow['subject_summary'] ?? '') ?>
+                      <?php if (!empty($eRow['signal_id'])): ?>
+                        <span class="mono" style="color:var(--blue);margin-left:4px;">[<?= primex_console_h($eRow['signal_id']) ?>]</span>
+                      <?php endif; ?>
+                    </td>
+                    <td class="mono" style="white-space:nowrap;"><?= primex_console_h($eRow['transport'] ?? 'SMTP') ?></td>
+                  </tr>
+                <?php endforeach; ?>
+              </tbody>
+            </table>
+          </div>
+        <?php endif; ?>
+      </section>
+    </section>
+
+    <!-- Admin Panel & User Data Control Center (/console only) -->
+    <section class="section-divider" id="data-control" aria-label="Admin Panel and User Data Control">
+      <div class="analytics-header">
+        <div>
+          <h2>Admin Panel &amp; User Data Control Center</h2>
+          <p>Console-only purge controls to reset the entire admin panel, clear category datasets, wipe all data for a user in one click, or delete individual records one by one.</p>
+        </div>
+        <span class="pill pill-off">Console Exclusive &middot; Hidden From Admin UI</span>
+      </div>
+
+      <!-- Category Tab Navigation -->
+      <nav class="tab-nav" aria-label="Data Control Tabs">
+        <?php
+          $tabDefs = [
+              'overview'    => ['Overview &amp; Bulk Clear', null],
+              'users'       => ['Users &amp; Inspector', (int)($dbCounts['total_users'] ?? 0)],
+              'deposits'    => ['Deposits', (int)($dbCounts['deposits'] ?? 0)],
+              'withdrawals' => ['Withdrawals', (int)($dbCounts['withdrawals'] ?? 0)],
+              'kyc'         => ['KYC', (int)($dbCounts['kyc'] ?? 0)],
+              'signals'     => ['Signals', (int)($dbCounts['signals'] ?? 0)],
+              'support'     => ['Support Chats', (int)($dbCounts['support_tickets'] ?? 0)],
+          ];
+          foreach ($tabDefs as $tKey => [$tLabel, $tCount]):
+              $tHref = '/console?data_tab=' . urlencode($tKey)
+                  . ($userQuery !== '' ? '&user_q=' . urlencode($userQuery) : '')
+                  . ($inspectUserId !== '' && $tKey === 'users' ? '&inspect_user=' . urlencode($inspectUserId) : '')
+                  . '#data-control';
+        ?>
+          <a class="tab-btn <?= $dataTab === $tKey ? 'active' : '' ?>" href="<?= primex_console_h($tHref) ?>">
+            <span><?= $tLabel ?></span>
+            <?php if ($tCount !== null): ?>
+              <span class="tab-count"><?= number_format($tCount) ?></span>
+            <?php endif; ?>
+          </a>
+        <?php endforeach; ?>
+      </nav>
+
+      <?php if ($dataTab === 'overview'): ?>
+        <!-- Master Full Admin Panel Data Reset -->
+        <div class="danger-hero">
+          <div class="danger-hero-row">
+            <div style="max-width:600px;">
+              <span class="pill pill-off" style="margin-bottom:8px;">Master Reset</span>
+              <h3 style="margin:0 0 6px;font-size:17px;font-weight:800;color:#991B1B;">Clear Entire Admin Panel Data</h3>
+              <p style="margin:0;font-size:13px;color:#7F1D1D;line-height:1.55;">
+                Permanently removes <strong>all non-admin users, deposits, withdrawals, KYC submissions, trading signals &amp; history, ledger entries, wallet balances, support tickets/messages, referrals, notifications, and audit logs</strong>. Administrator accounts, Hostinger SMTP settings, feature toggles, and deposit wallet addresses are strictly preserved.
+              </p>
+            </div>
+            <form class="danger-confirm-form" method="post" action="/console#data-control" onsubmit="return confirm('CRITICAL: Permanently wipe ALL operational admin panel data and non-admin user accounts? This cannot be undone.');">
+              <input type="hidden" name="action" value="purge_entire_admin_panel">
+              <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+              <input type="hidden" name="data_tab" value="overview">
+              <input type="text" name="confirm_phrase" required placeholder="Type CLEAR ALL to confirm" autocomplete="off">
+              <button type="submit" class="btn btn-danger">Wipe Entire Admin Panel</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Category Bulk Clear Grid -->
+        <div class="purge-grid">
+          <?php
+            $bulkCards = [
+                [
+                    'cat' => 'all_users',
+                    'title' => 'All Non-Admin Users',
+                    'desc' => 'Deletes every non-admin user account along with their deposits, withdrawals, KYC, wallets, and activity. Admins preserved (' . (int)($dbCounts['admin_users'] ?? 0) . ').',
+                    'count' => (int)($dbCounts['non_admin_users'] ?? 0),
+                    'btn' => 'Clear All Users',
+                    'confirm' => 'Delete ALL non-admin user accounts and all of their platform data?',
+                ],
+                [
+                    'cat' => 'all_deposits',
+                    'title' => 'All Deposits',
+                    'desc' => 'Removes every deposit request and transaction record across the entire admin panel.',
+                    'count' => (int)($dbCounts['deposits'] ?? 0),
+                    'btn' => 'Clear All Deposits',
+                    'confirm' => 'Delete ALL deposit records across the platform?',
+                ],
+                [
+                    'cat' => 'all_withdrawals',
+                    'title' => 'All Withdrawals',
+                    'desc' => 'Removes every withdrawal request, payout log, and status record across all users.',
+                    'count' => (int)($dbCounts['withdrawals'] ?? 0),
+                    'btn' => 'Clear All Withdrawals',
+                    'confirm' => 'Delete ALL withdrawal records across the platform?',
+                ],
+                [
+                    'cat' => 'all_kyc',
+                    'title' => 'All KYC Submissions',
+                    'desc' => 'Deletes all KYC verification records and resets non-admin user KYC statuses to NOT_SUBMITTED.',
+                    'count' => (int)($dbCounts['kyc'] ?? 0),
+                    'btn' => 'Clear All KYC',
+                    'confirm' => 'Delete ALL KYC submissions and reset user KYC statuses?',
+                ],
+                [
+                    'cat' => 'all_signals',
+                    'title' => 'All Signals & Executions',
+                    'desc' => 'Clears live trading signals, archived signal history, execution snapshots, and broadcast markers.',
+                    'count' => (int)($dbCounts['signals'] ?? 0),
+                    'btn' => 'Clear All Signals',
+                    'confirm' => 'Delete ALL live signals, archived signal history, and executions?',
+                ],
+                [
+                    'cat' => 'all_support',
+                    'title' => 'All Support Chats',
+                    'desc' => 'Deletes every support ticket thread and customer/admin chat message across the platform.',
+                    'count' => (int)($dbCounts['support_tickets'] ?? 0),
+                    'btn' => 'Clear All Support',
+                    'confirm' => 'Delete ALL support tickets and chat messages?',
+                ],
+                [
+                    'cat' => 'all_wallets_ledger',
+                    'title' => 'All Ledger & Balances',
+                    'desc' => 'Deletes all ledger entries and resets every non-admin user wallet balance to $0.00.',
+                    'count' => (int)($dbCounts['ledger_entries'] ?? 0),
+                    'btn' => 'Reset Balances & Ledger',
+                    'confirm' => 'Delete ALL ledger entries and zero all non-admin user wallet balances?',
+                ],
+                [
+                    'cat' => 'all_notifications_logs',
+                    'title' => 'All Notifications & Logs',
+                    'desc' => 'Clears user notifications, read-state markers, admin audit logs, and server log files.',
+                    'count' => (int)($dbCounts['notifications'] ?? 0),
+                    'btn' => 'Clear Notifications & Logs',
+                    'confirm' => 'Delete ALL user notifications, audit logs, and server logs?',
+                ],
+            ];
+            foreach ($bulkCards as $bc):
+          ?>
+            <div class="purge-tile">
+              <div>
+                <h3><?= primex_console_h($bc['title']) ?></h3>
+                <p><?= primex_console_h($bc['desc']) ?></p>
+              </div>
+              <div class="purge-tile-foot">
+                <span class="purge-count"><?= number_format($bc['count']) ?></span>
+                <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm(<?= primex_console_h(json_encode($bc['confirm'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) ?>);">
+                  <input type="hidden" name="action" value="purge_category">
+                  <input type="hidden" name="category" value="<?= primex_console_h($bc['cat']) ?>">
+                  <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+                  <input type="hidden" name="data_tab" value="overview">
+                  <button type="submit" class="btn btn-danger-outline btn-xs"><?= primex_console_h($bc['btn']) ?></button>
+                </form>
+              </div>
+            </div>
+          <?php endforeach; ?>
+        </div>
+      <?php endif; ?>
+
+      <?php if ($dataTab === 'users'): ?>
+        <?php if ($inspectedUser !== null): ?>
+          <?php
+            $ipProf = $inspectedUser['profile'];
+            $ipId = (string)($ipProf['id'] ?? '');
+            $ipEmail = (string)($ipProf['email'] ?? $ipId);
+            $ipProtected = !empty($ipProf['is_protected_admin']);
+            $ipWallets = $inspectedUser['wallets'] ?? [];
+            $ipDeposits = $inspectedUser['deposits'] ?? [];
+            $ipWithdrawals = $inspectedUser['withdrawals'] ?? [];
+            $ipKyc = $inspectedUser['kyc'] ?? [];
+            $ipSupport = $inspectedUser['support'] ?? [];
+            $ipLedger = $inspectedUser['ledger'] ?? [];
+            $ipExecs = $inspectedUser['executions'] ?? [];
+            $ipNotifs = $inspectedUser['notifications'] ?? [];
+          ?>
+          <section class="inspector-box" aria-label="Single User Data Inspector">
+            <div class="inspector-head">
+              <div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+                  <span class="pill pill-blue"><?= primex_console_h($ipProf['role'] ?? 'USER') ?></span>
+                  <span class="pill <?= ($ipProf['kyc_status'] ?? '') === 'APPROVED' ? 'pill-on' : 'pill-amber' ?>">
+                    KYC: <?= primex_console_h($ipProf['kyc_status'] ?? 'NOT_SUBMITTED') ?>
+                  </span>
+                  <?php if ($ipProtected): ?>
+                    <span class="pill pill-on">Protected Admin Account</span>
+                  <?php endif; ?>
+                </div>
+                <h3 style="margin:0;font-size:17px;font-weight:800;color:var(--text);word-break:break-all;"><?= primex_console_h($ipEmail) ?></h3>
+                <div class="mono" style="color:var(--muted);margin-top:2px;">
+                  UID: <?= primex_console_h($ipId) ?> &middot; Balance: $<?= number_format((float)($ipProf['wallet_total'] ?? 0), 2) ?>
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm(<?= primex_console_h(json_encode('Clear ALL deposits, withdrawals, KYC, ledger, notifications, support, executions, and reset balances to $0.00 for ' . $ipEmail . '? Their login account stays active.', JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) ?>);">
+                  <input type="hidden" name="action" value="clear_user_data">
+                  <input type="hidden" name="target_user_id" value="<?= primex_console_h($ipId) ?>">
+                  <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+                  <input type="hidden" name="data_tab" value="users">
+                  <input type="hidden" name="inspect_user" value="<?= primex_console_h($ipId) ?>">
+                  <input type="hidden" name="user_q" value="<?= primex_console_h($userQuery) ?>">
+                  <button type="submit" class="btn btn-danger-outline btn-sm">Clear Entire Data of User</button>
+                </form>
+
+                <?php if (!$ipProtected): ?>
+                  <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm(<?= primex_console_h(json_encode('PERMANENTLY DELETE user account ' . $ipEmail . ' AND all associated data? This cannot be undone.', JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) ?>);">
+                    <input type="hidden" name="action" value="delete_user_account">
+                    <input type="hidden" name="target_user_id" value="<?= primex_console_h($ipId) ?>">
+                    <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+                    <input type="hidden" name="data_tab" value="users">
+                    <input type="hidden" name="user_q" value="<?= primex_console_h($userQuery) ?>">
+                    <button type="submit" class="btn btn-danger btn-sm">Delete User &amp; All Data</button>
+                  </form>
+                <?php endif; ?>
+
+                <a class="btn btn-sm" href="/console?data_tab=users<?= $userQuery !== '' ? '&amp;user_q=' . urlencode($userQuery) : '' ?>#data-control">Close Inspector</a>
+              </div>
+            </div>
+
+            <div class="sub-panel-grid">
+              <!-- User Deposits -->
+              <div class="sub-panel">
+                <div class="sub-panel-head">
+                  <h4>User Deposits (<?= count($ipDeposits) ?>)</h4>
+                  <?php if (!empty($ipDeposits)): ?>
+                    <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL deposits for this user?');">
+                      <input type="hidden" name="action" value="clear_user_category">
+                      <input type="hidden" name="target_user_id" value="<?= primex_console_h($ipId) ?>">
+                      <input type="hidden" name="user_category" value="deposits">
+                      <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+                      <input type="hidden" name="data_tab" value="users">
+                      <input type="hidden" name="inspect_user" value="<?= primex_console_h($ipId) ?>">
+                      <input type="hidden" name="user_q" value="<?= primex_console_h($userQuery) ?>">
+                      <button type="submit" class="btn btn-danger-outline btn-xs">Clear All User Deposits</button>
+                    </form>
+                  <?php endif; ?>
+                </div>
+                <?php if (empty($ipDeposits)): ?>
+                  <div class="empty-state" style="padding:14px;">No deposits for this user.</div>
+                <?php else: ?>
+                  <div class="tbl-wrap" style="max-height:240px;overflow-y:auto;">
+                    <table class="data-tbl">
+                      <thead><tr><th>Amount</th><th>Status</th><th>Date</th><th>Action</th></tr></thead>
+                      <tbody>
+                        <?php foreach ($ipDeposits as $ud): ?>
+                          <tr>
+                            <td class="num-cell"><?= number_format((float)($ud['amount'] ?? 0), 2) ?> <?= primex_console_h($ud['asset'] ?? 'USDT') ?></td>
+                            <td><span class="pill pill-blue"><?= primex_console_h($ud['status'] ?? '') ?></span></td>
+                            <td class="mono"><?= primex_console_h(substr((string)($ud['created_at'] ?? ''), 0, 16)) ?></td>
+                            <td>
+                              <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete this single deposit record?');">
+                                <input type="hidden" name="action" value="delete_single_record">
+                                <input type="hidden" name="record_type" value="deposit">
+                                <input type="hidden" name="record_id" value="<?= primex_console_h($ud['id'] ?? '') ?>">
+                                <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+                                <input type="hidden" name="data_tab" value="users">
+                                <input type="hidden" name="inspect_user" value="<?= primex_console_h($ipId) ?>">
+                                <input type="hidden" name="user_q" value="<?= primex_console_h($userQuery) ?>">
+                                <button type="submit" class="btn btn-danger-outline btn-xs">Delete</button>
+                              </form>
+                            </td>
+                          </tr>
+                        <?php endforeach; ?>
+                      </tbody>
+                    </table>
+                  </div>
+                <?php endif; ?>
+              </div>
+
+              <!-- User Withdrawals -->
+              <div class="sub-panel">
+                <div class="sub-panel-head">
+                  <h4>User Withdrawals (<?= count($ipWithdrawals) ?>)</h4>
+                  <?php if (!empty($ipWithdrawals)): ?>
+                    <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL withdrawals for this user?');">
+                      <input type="hidden" name="action" value="clear_user_category">
+                      <input type="hidden" name="target_user_id" value="<?= primex_console_h($ipId) ?>">
+                      <input type="hidden" name="user_category" value="withdrawals">
+                      <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+                      <input type="hidden" name="data_tab" value="users">
+                      <input type="hidden" name="inspect_user" value="<?= primex_console_h($ipId) ?>">
+                      <input type="hidden" name="user_q" value="<?= primex_console_h($userQuery) ?>">
+                      <button type="submit" class="btn btn-danger-outline btn-xs">Clear All User Withdrawals</button>
+                    </form>
+                  <?php endif; ?>
+                </div>
+                <?php if (empty($ipWithdrawals)): ?>
+                  <div class="empty-state" style="padding:14px;">No withdrawals for this user.</div>
+                <?php else: ?>
+                  <div class="tbl-wrap" style="max-height:240px;overflow-y:auto;">
+                    <table class="data-tbl">
+                      <thead><tr><th>Amount</th><th>Status</th><th>Date</th><th>Action</th></tr></thead>
+                      <tbody>
+                        <?php foreach ($ipWithdrawals as $uw): ?>
+                          <tr>
+                            <td class="num-cell"><?= number_format((float)($uw['amount'] ?? 0), 2) ?> <?= primex_console_h($uw['asset'] ?? 'USDT') ?></td>
+                            <td><span class="pill pill-amber"><?= primex_console_h($uw['status'] ?? '') ?></span></td>
+                            <td class="mono"><?= primex_console_h(substr((string)($uw['created_at'] ?? ''), 0, 16)) ?></td>
+                            <td>
+                              <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete this single withdrawal record?');">
+                                <input type="hidden" name="action" value="delete_single_record">
+                                <input type="hidden" name="record_type" value="withdrawal">
+                                <input type="hidden" name="record_id" value="<?= primex_console_h($uw['id'] ?? '') ?>">
+                                <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+                                <input type="hidden" name="data_tab" value="users">
+                                <input type="hidden" name="inspect_user" value="<?= primex_console_h($ipId) ?>">
+                                <input type="hidden" name="user_q" value="<?= primex_console_h($userQuery) ?>">
+                                <button type="submit" class="btn btn-danger-outline btn-xs">Delete</button>
+                              </form>
+                            </td>
+                          </tr>
+                        <?php endforeach; ?>
+                      </tbody>
+                    </table>
+                  </div>
+                <?php endif; ?>
+              </div>
+
+              <!-- User KYC Submissions -->
+              <div class="sub-panel">
+                <div class="sub-panel-head">
+                  <h4>User KYC Submissions (<?= count($ipKyc) ?>)</h4>
+                  <?php if (!empty($ipKyc)): ?>
+                    <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL KYC submissions for this user and reset KYC status?');">
+                      <input type="hidden" name="action" value="clear_user_category">
+                      <input type="hidden" name="target_user_id" value="<?= primex_console_h($ipId) ?>">
+                      <input type="hidden" name="user_category" value="kyc">
+                      <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+                      <input type="hidden" name="data_tab" value="users">
+                      <input type="hidden" name="inspect_user" value="<?= primex_console_h($ipId) ?>">
+                      <input type="hidden" name="user_q" value="<?= primex_console_h($userQuery) ?>">
+                      <button type="submit" class="btn btn-danger-outline btn-xs">Clear User KYC</button>
+                    </form>
+                  <?php endif; ?>
+                </div>
+                <?php if (empty($ipKyc)): ?>
+                  <div class="empty-state" style="padding:14px;">No KYC submissions for this user.</div>
+                <?php else: ?>
+                  <div class="tbl-wrap" style="max-height:240px;overflow-y:auto;">
+                    <table class="data-tbl">
+                      <thead><tr><th>Legal Name</th><th>Doc Type</th><th>Status</th><th>Action</th></tr></thead>
+                      <tbody>
+                        <?php foreach ($ipKyc as $uk): ?>
+                          <tr>
+                            <td style="font-weight:700;color:var(--text);"><?= primex_console_h($uk['legal_name'] ?? '') ?></td>
+                            <td><?= primex_console_h($uk['document_type'] ?? '') ?></td>
+                            <td><span class="pill pill-blue"><?= primex_console_h($uk['status'] ?? '') ?></span></td>
+                            <td>
+                              <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete this single KYC submission?');">
+                                <input type="hidden" name="action" value="delete_single_record">
+                                <input type="hidden" name="record_type" value="kyc">
+                                <input type="hidden" name="record_id" value="<?= primex_console_h($uk['id'] ?? '') ?>">
+                                <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+                                <input type="hidden" name="data_tab" value="users">
+                                <input type="hidden" name="inspect_user" value="<?= primex_console_h($ipId) ?>">
+                                <input type="hidden" name="user_q" value="<?= primex_console_h($userQuery) ?>">
+                                <button type="submit" class="btn btn-danger-outline btn-xs">Delete</button>
+                              </form>
+                            </td>
+                          </tr>
+                        <?php endforeach; ?>
+                      </tbody>
+                    </table>
+                  </div>
+                <?php endif; ?>
+              </div>
+
+              <!-- User Wallets & Ledger -->
+              <div class="sub-panel">
+                <div class="sub-panel-head">
+                  <h4>Wallets &amp; Ledger (<?= count($ipLedger) ?> entries)</h4>
+                  <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete all ledger entries and reset this user\'s wallets to $0.00?');">
+                    <input type="hidden" name="action" value="clear_user_category">
+                    <input type="hidden" name="target_user_id" value="<?= primex_console_h($ipId) ?>">
+                    <input type="hidden" name="user_category" value="wallets_ledger">
+                    <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+                    <input type="hidden" name="data_tab" value="users">
+                    <input type="hidden" name="inspect_user" value="<?= primex_console_h($ipId) ?>">
+                    <input type="hidden" name="user_q" value="<?= primex_console_h($userQuery) ?>">
+                    <button type="submit" class="btn btn-danger-outline btn-xs">Reset Wallets &amp; Ledger</button>
+                  </form>
+                </div>
+                <?php if (!empty($ipWallets)): ?>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                    <?php foreach ($ipWallets as $uwRow): ?>
+                      <span class="pill pill-blue"><?= primex_console_h(strtoupper((string)($uwRow['wallet_type'] ?? ''))) ?>: $<?= number_format((float)($uwRow['balance'] ?? 0), 2) ?></span>
+                    <?php endforeach; ?>
+                  </div>
+                <?php endif; ?>
+                <?php if (empty($ipLedger)): ?>
+                  <div class="empty-state" style="padding:14px;">No ledger entries for this user.</div>
+                <?php else: ?>
+                  <div class="tbl-wrap" style="max-height:200px;overflow-y:auto;">
+                    <table class="data-tbl">
+                      <thead><tr><th>Type</th><th>Amount</th><th>Date</th><th>Action</th></tr></thead>
+                      <tbody>
+                        <?php foreach (array_slice($ipLedger, 0, 50) as $ul): ?>
+                          <tr>
+                            <td style="font-weight:700;color:var(--text);"><?= primex_console_h($ul['entry_type'] ?? '') ?></td>
+                            <td class="num-cell"><?= number_format((float)($ul['amount'] ?? 0), 2) ?> <?= primex_console_h($ul['asset'] ?? 'USDT') ?></td>
+                            <td class="mono"><?= primex_console_h(substr((string)($ul['created_at'] ?? ''), 0, 16)) ?></td>
+                            <td>
+                              <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete this single ledger entry?');">
+                                <input type="hidden" name="action" value="delete_single_record">
+                                <input type="hidden" name="record_type" value="ledger">
+                                <input type="hidden" name="record_id" value="<?= primex_console_h((string)($ul['id'] ?? '')) ?>">
+                                <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+                                <input type="hidden" name="data_tab" value="users">
+                                <input type="hidden" name="inspect_user" value="<?= primex_console_h($ipId) ?>">
+                                <input type="hidden" name="user_q" value="<?= primex_console_h($userQuery) ?>">
+                                <button type="submit" class="btn btn-danger-outline btn-xs">Delete</button>
+                              </form>
+                            </td>
+                          </tr>
+                        <?php endforeach; ?>
+                      </tbody>
+                    </table>
+                  </div>
+                <?php endif; ?>
+              </div>
+
+              <!-- User Support Tickets -->
+              <div class="sub-panel">
+                <div class="sub-panel-head">
+                  <h4>Support Tickets (<?= count($ipSupport) ?>)</h4>
+                  <?php if (!empty($ipSupport)): ?>
+                    <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL support chats for this user?');">
+                      <input type="hidden" name="action" value="clear_user_category">
+                      <input type="hidden" name="target_user_id" value="<?= primex_console_h($ipId) ?>">
+                      <input type="hidden" name="user_category" value="support">
+                      <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+                      <input type="hidden" name="data_tab" value="users">
+                      <input type="hidden" name="inspect_user" value="<?= primex_console_h($ipId) ?>">
+                      <input type="hidden" name="user_q" value="<?= primex_console_h($userQuery) ?>">
+                      <button type="submit" class="btn btn-danger-outline btn-xs">Clear User Support</button>
+                    </form>
+                  <?php endif; ?>
+                </div>
+                <?php if (empty($ipSupport)): ?>
+                  <div class="empty-state" style="padding:14px;">No support tickets for this user.</div>
+                <?php else: ?>
+                  <div class="tbl-wrap" style="max-height:200px;overflow-y:auto;">
+                    <table class="data-tbl">
+                      <thead><tr><th>Subject</th><th>Status</th><th>Action</th></tr></thead>
+                      <tbody>
+                        <?php foreach ($ipSupport as $ust): ?>
+                          <tr>
+                            <td style="font-weight:700;color:var(--text);"><?= primex_console_h($ust['subject'] ?? 'Support Ticket') ?></td>
+                            <td><span class="pill pill-blue"><?= primex_console_h($ust['status'] ?? '') ?></span></td>
+                            <td>
+                              <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete this single support ticket and all messages?');">
+                                <input type="hidden" name="action" value="delete_single_record">
+                                <input type="hidden" name="record_type" value="support_ticket">
+                                <input type="hidden" name="record_id" value="<?= primex_console_h($ust['id'] ?? '') ?>">
+                                <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+                                <input type="hidden" name="data_tab" value="users">
+                                <input type="hidden" name="inspect_user" value="<?= primex_console_h($ipId) ?>">
+                                <input type="hidden" name="user_q" value="<?= primex_console_h($userQuery) ?>">
+                                <button type="submit" class="btn btn-danger-outline btn-xs">Delete</button>
+                              </form>
+                            </td>
+                          </tr>
+                        <?php endforeach; ?>
+                      </tbody>
+                    </table>
+                  </div>
+                <?php endif; ?>
+              </div>
+
+              <!-- User Notifications & Signal Executions -->
+              <div class="sub-panel">
+                <div class="sub-panel-head">
+                  <h4>Notifications (<?= count($ipNotifs) ?>) &amp; Executions (<?= count($ipExecs) ?>)</h4>
+                  <?php if (!empty($ipNotifs) || !empty($ipExecs)): ?>
+                    <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL notifications and signal execution records for this user?');">
+                      <input type="hidden" name="action" value="clear_user_category">
+                      <input type="hidden" name="target_user_id" value="<?= primex_console_h($ipId) ?>">
+                      <input type="hidden" name="user_category" value="notifications_executions">
+                      <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+                      <input type="hidden" name="data_tab" value="users">
+                      <input type="hidden" name="inspect_user" value="<?= primex_console_h($ipId) ?>">
+                      <input type="hidden" name="user_q" value="<?= primex_console_h($userQuery) ?>">
+                      <button type="submit" class="btn btn-danger-outline btn-xs">Clear Notifs &amp; Executions</button>
+                    </form>
+                  <?php endif; ?>
+                </div>
+                <p style="margin:0;font-size:12.5px;color:var(--muted);">
+                  User has <strong><?= count($ipNotifs) ?></strong> notification(s) and <strong><?= count($ipExecs) ?></strong> signal execution confirmation(s). Use the button above to clear both, or click <strong>Clear Entire Data of User</strong> to reset everything at once.
+                </p>
+              </div>
+            </div>
+          </section>
+        <?php endif; ?>
+
+        <!-- Users Directory & Search -->
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>Users Directory &amp; Single-User Data Wipe</h2>
+              <p class="card-sub">Search any user to inspect individual records, wipe all their data in one click, or permanently delete their account.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <form class="filter-bar" method="get" action="/console#data-control" style="padding:5px 8px;">
+                <input type="hidden" name="data_tab" value="users">
+                <input type="text" name="user_q" value="<?= primex_console_h($userQuery) ?>" placeholder="Search email, name, UID..." style="min-height:34px;padding:4px 10px;border-radius:8px;border:1px solid var(--border-strong);font-size:12.5px;outline:none;">
+                <button type="submit" class="btn btn-primary btn-sm">Search</button>
+                <?php if ($userQuery !== ''): ?>
+                  <a href="/console?data_tab=users#data-control" class="btn btn-sm">Clear</a>
+                <?php endif; ?>
+              </form>
+              <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL non-admin user accounts and all of their platform data?');">
+                <input type="hidden" name="action" value="purge_category">
+                <input type="hidden" name="category" value="all_users">
+                <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+                <input type="hidden" name="data_tab" value="users">
+                <button type="submit" class="btn btn-danger btn-sm">Delete All Non-Admin Users</button>
+              </form>
+            </div>
+          </div>
+          <?php $uList = $dataBrowser['users'] ?? []; ?>
+          <?php if (empty($uList)): ?>
+            <div class="empty-state">No users found matching your query.</div>
+          <?php else: ?>
+            <div class="tbl-wrap" style="max-height:520px;overflow-y:auto;">
+              <table class="data-tbl">
+                <thead>
+                  <tr>
+                    <th>User Email / Name</th>
+                    <th>Role</th>
+                    <th>KYC</th>
+                    <th>Balance</th>
+                    <th>Activity</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <?php foreach ($uList as $uRow): ?>
+                    <?php
+                      $uid = (string)($uRow['id'] ?? '');
+                      $uEmail = (string)($uRow['email'] ?? $uid);
+                      $uProt = !empty($uRow['is_protected_admin']);
+                    ?>
+                    <tr>
+                      <td>
+                        <div style="font-weight:700;color:var(--text);word-break:break-all;"><?= primex_console_h($uEmail) ?></div>
+                        <div class="mono" style="color:var(--muted);"><?= primex_console_h($uRow['full_name'] ?: $uid) ?></div>
+                      </td>
+                      <td>
+                        <span class="pill <?= $uProt ? 'pill-on' : 'pill-blue' ?>"><?= primex_console_h($uRow['role'] ?? 'USER') ?></span>
+                      </td>
+                      <td>
+                        <span class="pill <?= ($uRow['kyc_status'] ?? '') === 'APPROVED' ? 'pill-on' : 'pill-amber' ?>"><?= primex_console_h($uRow['kyc_status'] ?? 'NOT_SUBMITTED') ?></span>
+                      </td>
+                      <td class="num-cell">$<?= number_format((float)($uRow['wallet_total'] ?? 0), 2) ?></td>
+                      <td style="font-size:11.5px;white-space:nowrap;">
+                        Dep: <strong><?= (int)($uRow['deposit_count'] ?? 0) ?></strong> &middot;
+                        WD: <strong><?= (int)($uRow['withdrawal_count'] ?? 0) ?></strong> &middot;
+                        KYC: <strong><?= (int)($uRow['kyc_count'] ?? 0) ?></strong>
+                      </td>
+                      <td style="white-space:nowrap;">
+                        <a class="btn btn-soft btn-xs" href="/console?data_tab=users&amp;inspect_user=<?= urlencode($uid) ?><?= $userQuery !== '' ? '&amp;user_q=' . urlencode($userQuery) : '' ?>#data-control">Inspect</a>
+                        <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm(<?= primex_console_h(json_encode('Clear ALL operational data (deposits, withdrawals, KYC, ledger, support, balances) for ' . $uEmail . '?', JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) ?>);">
+                          <input type="hidden" name="action" value="clear_user_data">
+                          <input type="hidden" name="target_user_id" value="<?= primex_console_h($uid) ?>">
+                          <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+                          <input type="hidden" name="data_tab" value="users">
+                          <input type="hidden" name="user_q" value="<?= primex_console_h($userQuery) ?>">
+                          <button type="submit" class="btn btn-danger-outline btn-xs">Clear Data</button>
+                        </form>
+                        <?php if (!$uProt): ?>
+                          <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm(<?= primex_console_h(json_encode('PERMANENTLY DELETE user ' . $uEmail . ' and all their records?', JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) ?>);">
+                            <input type="hidden" name="action" value="delete_user_account">
+                            <input type="hidden" name="target_user_id" value="<?= primex_console_h($uid) ?>">
+                            <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+                            <input type="hidden" name="data_tab" value="users">
+                            <input type="hidden" name="user_q" value="<?= primex_console_h($userQuery) ?>">
+                            <button type="submit" class="btn btn-danger btn-xs">Delete User</button>
+                          </form>
+                        <?php endif; ?>
+                      </td>
+                    </tr>
+                  <?php endforeach; ?>
+                </tbody>
+              </table>
+            </div>
+          <?php endif; ?>
+        </section>
+      <?php endif; ?>
+
+      <?php if ($dataTab === 'deposits'): ?>
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>Deposits · One-by-One &amp; Bulk Clear</h2>
+              <p class="card-sub">Delete any single deposit entry or wipe all deposit records across the platform.</p>
+            </div>
+            <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL deposit records across the entire platform?');">
+              <input type="hidden" name="action" value="purge_category">
+              <input type="hidden" name="category" value="all_deposits">
+              <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+              <input type="hidden" name="data_tab" value="deposits">
+              <button type="submit" class="btn btn-danger btn-sm">Clear All Deposits</button>
+            </form>
+          </div>
+          <?php $dList = $dataBrowser['deposits'] ?? []; ?>
+          <?php if (empty($dList)): ?>
+            <div class="empty-state">No deposit records currently stored.</div>
+          <?php else: ?>
+            <div class="tbl-wrap" style="max-height:540px;overflow-y:auto;">
+              <table class="data-tbl">
+                <thead>
+                  <tr><th>User</th><th>Asset / Network</th><th>Amount</th><th>Status</th><th>TX Hash / ID</th><th>Created (UTC)</th><th>Action</th></tr>
+                </thead>
+                <tbody>
+                  <?php foreach ($dList as $dRow): ?>
+                    <tr>
+                      <td style="font-weight:700;color:var(--text);word-break:break-all;"><?= primex_console_h($dRow['user_email'] ?? '') ?></td>
+                      <td><?= primex_console_h(($dRow['asset'] ?? 'USDT') . ' · ' . ($dRow['network'] ?? '')) ?></td>
+                      <td class="num-cell"><?= number_format((float)($dRow['amount'] ?? 0), 2) ?></td>
+                      <td><span class="pill pill-blue"><?= primex_console_h($dRow['status'] ?? '') ?></span></td>
+                      <td class="mono"><?= primex_console_h(substr((string)($dRow['tx_hash'] ?: $dRow['id'] ?? ''), 0, 26)) ?></td>
+                      <td class="mono" style="white-space:nowrap;"><?= primex_console_h(substr((string)($dRow['created_at'] ?? ''), 0, 19)) ?></td>
+                      <td>
+                        <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete this single deposit record?');">
+                          <input type="hidden" name="action" value="delete_single_record">
+                          <input type="hidden" name="record_type" value="deposit">
+                          <input type="hidden" name="record_id" value="<?= primex_console_h($dRow['id'] ?? '') ?>">
+                          <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+                          <input type="hidden" name="data_tab" value="deposits">
+                          <button type="submit" class="btn btn-danger-outline btn-xs">Delete</button>
+                        </form>
+                      </td>
+                    </tr>
+                  <?php endforeach; ?>
+                </tbody>
+              </table>
+            </div>
+          <?php endif; ?>
+        </section>
+      <?php endif; ?>
+
+      <?php if ($dataTab === 'withdrawals'): ?>
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>Withdrawals · One-by-One &amp; Bulk Clear</h2>
+              <p class="card-sub">Delete any single withdrawal entry or clear all withdrawal records across the platform.</p>
+            </div>
+            <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL withdrawal records across the entire platform?');">
+              <input type="hidden" name="action" value="purge_category">
+              <input type="hidden" name="category" value="all_withdrawals">
+              <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+              <input type="hidden" name="data_tab" value="withdrawals">
+              <button type="submit" class="btn btn-danger btn-sm">Clear All Withdrawals</button>
+            </form>
+          </div>
+          <?php $wList = $dataBrowser['withdrawals'] ?? []; ?>
+          <?php if (empty($wList)): ?>
+            <div class="empty-state">No withdrawal records currently stored.</div>
+          <?php else: ?>
+            <div class="tbl-wrap" style="max-height:540px;overflow-y:auto;">
+              <table class="data-tbl">
+                <thead>
+                  <tr><th>User</th><th>Asset / Network</th><th>Amount</th><th>Status</th><th>Destination</th><th>Created (UTC)</th><th>Action</th></tr>
+                </thead>
+                <tbody>
+                  <?php foreach ($wList as $wRow): ?>
+                    <tr>
+                      <td style="font-weight:700;color:var(--text);word-break:break-all;"><?= primex_console_h($wRow['user_email'] ?? '') ?></td>
+                      <td><?= primex_console_h(($wRow['asset'] ?? 'USDT') . ' · ' . ($wRow['network'] ?? '')) ?></td>
+                      <td class="num-cell"><?= number_format((float)($wRow['amount'] ?? 0), 2) ?></td>
+                      <td><span class="pill pill-amber"><?= primex_console_h($wRow['status'] ?? '') ?></span></td>
+                      <td class="mono"><?= primex_console_h(substr((string)($wRow['destination_address'] ?? ''), 0, 24)) ?></td>
+                      <td class="mono" style="white-space:nowrap;"><?= primex_console_h(substr((string)($wRow['created_at'] ?? ''), 0, 19)) ?></td>
+                      <td>
+                        <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete this single withdrawal record?');">
+                          <input type="hidden" name="action" value="delete_single_record">
+                          <input type="hidden" name="record_type" value="withdrawal">
+                          <input type="hidden" name="record_id" value="<?= primex_console_h($wRow['id'] ?? '') ?>">
+                          <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+                          <input type="hidden" name="data_tab" value="withdrawals">
+                          <button type="submit" class="btn btn-danger-outline btn-xs">Delete</button>
+                        </form>
+                      </td>
+                    </tr>
+                  <?php endforeach; ?>
+                </tbody>
+              </table>
+            </div>
+          <?php endif; ?>
+        </section>
+      <?php endif; ?>
+
+      <?php if ($dataTab === 'kyc'): ?>
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>KYC Submissions · One-by-One &amp; Bulk Clear</h2>
+              <p class="card-sub">Delete any single KYC verification record (auto-syncing that user's KYC status) or clear all KYC records.</p>
+            </div>
+            <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL KYC submissions and reset non-admin user KYC statuses?');">
+              <input type="hidden" name="action" value="purge_category">
+              <input type="hidden" name="category" value="all_kyc">
+              <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+              <input type="hidden" name="data_tab" value="kyc">
+              <button type="submit" class="btn btn-danger btn-sm">Clear All KYC</button>
+            </form>
+          </div>
+          <?php $kList = $dataBrowser['kyc'] ?? []; ?>
+          <?php if (empty($kList)): ?>
+            <div class="empty-state">No KYC submissions currently stored.</div>
+          <?php else: ?>
+            <div class="tbl-wrap" style="max-height:540px;overflow-y:auto;">
+              <table class="data-tbl">
+                <thead>
+                  <tr><th>User</th><th>Legal Name</th><th>Country / Doc</th><th>Status</th><th>Created (UTC)</th><th>Action</th></tr>
+                </thead>
+                <tbody>
+                  <?php foreach ($kList as $kRow): ?>
+                    <tr>
+                      <td style="font-weight:700;color:var(--text);word-break:break-all;"><?= primex_console_h($kRow['user_email'] ?? '') ?></td>
+                      <td><?= primex_console_h($kRow['legal_name'] ?? '') ?></td>
+                      <td><?= primex_console_h(($kRow['country'] ?? '') . ' · ' . ($kRow['document_type'] ?? '')) ?></td>
+                      <td><span class="pill pill-blue"><?= primex_console_h($kRow['status'] ?? '') ?></span></td>
+                      <td class="mono" style="white-space:nowrap;"><?= primex_console_h(substr((string)($kRow['created_at'] ?? ''), 0, 19)) ?></td>
+                      <td>
+                        <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete this single KYC submission?');">
+                          <input type="hidden" name="action" value="delete_single_record">
+                          <input type="hidden" name="record_type" value="kyc">
+                          <input type="hidden" name="record_id" value="<?= primex_console_h($kRow['id'] ?? '') ?>">
+                          <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+                          <input type="hidden" name="data_tab" value="kyc">
+                          <button type="submit" class="btn btn-danger-outline btn-xs">Delete</button>
+                        </form>
+                      </td>
+                    </tr>
+                  <?php endforeach; ?>
+                </tbody>
+              </table>
+            </div>
+          <?php endif; ?>
+        </section>
+      <?php endif; ?>
+
+      <?php if ($dataTab === 'signals'): ?>
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>Trading Signals &amp; History · One-by-One &amp; Bulk Clear</h2>
+              <p class="card-sub">Delete any single live or archived signal (plus its executions &amp; snapshots) or clear all signals.</p>
+            </div>
+            <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL trading signals, archived history, and user signal executions?');">
+              <input type="hidden" name="action" value="purge_category">
+              <input type="hidden" name="category" value="all_signals">
+              <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+              <input type="hidden" name="data_tab" value="signals">
+              <button type="submit" class="btn btn-danger btn-sm">Clear All Signals</button>
+            </form>
+          </div>
+          <?php $sList = $dataBrowser['signals'] ?? []; ?>
+          <?php if (empty($sList)): ?>
+            <div class="empty-state">No live or archived signals currently stored.</div>
+          <?php else: ?>
+            <div class="tbl-wrap" style="max-height:540px;overflow-y:auto;">
+              <table class="data-tbl">
+                <thead>
+                  <tr><th>Signal ID</th><th>Symbol / Side</th><th>ROI %</th><th>Status</th><th>Source</th><th>Created (UTC)</th><th>Action</th></tr>
+                </thead>
+                <tbody>
+                  <?php foreach ($sList as $sRow): ?>
+                    <tr>
+                      <td class="mono"><?= primex_console_h($sRow['id'] ?? '') ?></td>
+                      <td style="font-weight:700;color:var(--text);"><?= primex_console_h(($sRow['symbol'] ?? '') . ' · ' . ($sRow['direction'] ?? '')) ?></td>
+                      <td class="num-cell"><?= number_format((float)($sRow['profit_percentage'] ?? 0), 2) ?>%</td>
+                      <td><span class="pill pill-blue"><?= primex_console_h($sRow['status'] ?? '') ?></span></td>
+                      <td><span class="pill pill-amber"><?= primex_console_h($sRow['_source'] ?? 'LIVE') ?></span></td>
+                      <td class="mono" style="white-space:nowrap;"><?= primex_console_h(substr((string)($sRow['created_at'] ?? ''), 0, 19)) ?></td>
+                      <td>
+                        <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete this signal and all associated execution records?');">
+                          <input type="hidden" name="action" value="delete_single_record">
+                          <input type="hidden" name="record_type" value="signal">
+                          <input type="hidden" name="record_id" value="<?= primex_console_h($sRow['id'] ?? '') ?>">
+                          <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+                          <input type="hidden" name="data_tab" value="signals">
+                          <button type="submit" class="btn btn-danger-outline btn-xs">Delete</button>
+                        </form>
+                      </td>
+                    </tr>
+                  <?php endforeach; ?>
+                </tbody>
+              </table>
+            </div>
+          <?php endif; ?>
+        </section>
+      <?php endif; ?>
+
+      <?php if ($dataTab === 'support'): ?>
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>Support Chats &amp; Tickets · One-by-One &amp; Bulk Clear</h2>
+              <p class="card-sub">Delete any individual support conversation or clear every support ticket and message.</p>
+            </div>
+            <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL support tickets and chat messages across the platform?');">
+              <input type="hidden" name="action" value="purge_category">
+              <input type="hidden" name="category" value="all_support">
+              <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+              <input type="hidden" name="data_tab" value="support">
+              <button type="submit" class="btn btn-danger btn-sm">Clear All Support</button>
+            </form>
+          </div>
+          <?php $stList = $dataBrowser['support'] ?? []; ?>
+          <?php if (empty($stList)): ?>
+            <div class="empty-state">No support tickets currently stored.</div>
+          <?php else: ?>
+            <div class="tbl-wrap" style="max-height:540px;overflow-y:auto;">
+              <table class="data-tbl">
+                <thead>
+                  <tr><th>User</th><th>Subject</th><th>Priority</th><th>Status</th><th>Updated (UTC)</th><th>Action</th></tr>
+                </thead>
+                <tbody>
+                  <?php foreach ($stList as $stRow): ?>
+                    <tr>
+                      <td style="font-weight:700;color:var(--text);word-break:break-all;"><?= primex_console_h($stRow['user_email'] ?? '') ?></td>
+                      <td><?= primex_console_h($stRow['subject'] ?? '') ?></td>
+                      <td><?= primex_console_h($stRow['priority'] ?? 'MEDIUM') ?></td>
+                      <td><span class="pill pill-blue"><?= primex_console_h($stRow['status'] ?? '') ?></span></td>
+                      <td class="mono" style="white-space:nowrap;"><?= primex_console_h(substr((string)($stRow['updated_at'] ?: $stRow['created_at'] ?? ''), 0, 19)) ?></td>
+                      <td>
+                        <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete this single support ticket and its messages?');">
+                          <input type="hidden" name="action" value="delete_single_record">
+                          <input type="hidden" name="record_type" value="support_ticket">
+                          <input type="hidden" name="record_id" value="<?= primex_console_h($stRow['id'] ?? '') ?>">
+                          <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+                          <input type="hidden" name="data_tab" value="support">
+                          <button type="submit" class="btn btn-danger-outline btn-xs">Delete</button>
+                        </form>
+                      </td>
+                    </tr>
+                  <?php endforeach; ?>
+                </tbody>
+              </table>
+            </div>
+          <?php endif; ?>
+        </section>
+      <?php endif; ?>
+    </section>
   </main>
 
   <script>

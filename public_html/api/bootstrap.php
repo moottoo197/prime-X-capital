@@ -222,14 +222,16 @@ function isHttpsRequest(): bool {
     return ((int)($_SERVER['SERVER_PORT'] ?? 0) === 443);
 }
 
-function ensureCsrfCookie(): string {
-    if (!empty($GLOBALS['PRIMEX_CSRF_COOKIE']) && preg_match('/^[a-f0-9]{64}$/', (string)$GLOBALS['PRIMEX_CSRF_COOKIE'])) {
+function ensureCsrfCookie(bool $forceRefresh = false): string {
+    if (!$forceRefresh && !empty($GLOBALS['PRIMEX_CSRF_COOKIE']) && preg_match('/^[a-f0-9]{64}$/', (string)$GLOBALS['PRIMEX_CSRF_COOKIE'])) {
         return (string)$GLOBALS['PRIMEX_CSRF_COOKIE'];
     }
-    $existing = (string)($_COOKIE['alphavest_csrf'] ?? '');
-    if ($existing !== '' && preg_match('/^[a-f0-9]{64}$/', $existing)) {
-        $GLOBALS['PRIMEX_CSRF_COOKIE'] = $existing;
-        return $existing;
+    if (!$forceRefresh) {
+        $existing = (string)($_COOKIE['alphavest_csrf'] ?? '');
+        if ($existing !== '' && preg_match('/^[a-f0-9]{64}$/', $existing)) {
+            $GLOBALS['PRIMEX_CSRF_COOKIE'] = $existing;
+            return $existing;
+        }
     }
     $token = bin2hex(random_bytes(32));
     $GLOBALS['PRIMEX_CSRF_COOKIE'] = $token;

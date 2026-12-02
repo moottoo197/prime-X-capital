@@ -278,7 +278,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         gmdate('Y-m-d H:i:s') . ' UTC',
                         primex_app_url()
                     );
-                    $mailRes = primex_send_templated_email($recipientEmail, $tpl);
+                    $mailRes = primex_send_templated_email($recipientEmail, $tpl, null, ['purpose' => 'kyc_status', 'user_id' => (string)$userId]);
                     if (empty($mailRes['success'])) {
                         primex_record_log('EMAIL', 'ADMIN_KYC_MAIL_FAILED', (string)($mailRes['message'] ?? 'Mail delivery failed'), [
                             'submission_id' => $submissionId,

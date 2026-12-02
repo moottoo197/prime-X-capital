@@ -569,6 +569,10 @@ const App = {
       if (regBox) regBox.style.display = 'flex';
       if (authTitle) authTitle.textContent = 'Create Institutional Account';
 
+      if (!/(?:^|;\s*)alphavest_csrf=[a-f0-9]{64}/i.test(document.cookie || '')) {
+        fetch('/api/auth/csrf.php', { method: 'GET', credentials: 'include', cache: 'no-store' }).catch(() => {});
+      }
+
       const regEmailEl = document.getElementById('reg-email');
       if (regEmailEl && !regEmailEl.dataset.otpListenerBound) {
         regEmailEl.dataset.otpListenerBound = '1';
@@ -693,16 +697,17 @@ const App = {
         const readCsrfFromCookies = () => {
           try {
             const matches = Array.from(document.cookie.matchAll(/(?:^|;\s*)alphavest_csrf=([^;]+)/g));
-            for (let i = matches.length - 1; i >= 0; i--) {
+            for (let i = 0; i < matches.length; i++) {
               const candidate = decodeURIComponent(matches[i][1] || '').trim();
               if (/^[a-f0-9]{64}$/i.test(candidate)) return candidate;
             }
           } catch (e) {}
           return '';
         };
-        const fetchFreshCsrf = async () => {
+        const fetchFreshCsrf = async (forceRefresh = false) => {
           try {
-            const csrfRes = await fetch(`${baseUrl}/api/auth/csrf.php`, {
+            const csrfUrl = `${baseUrl}/api/auth/csrf.php${forceRefresh ? '?refresh=1' : ''}`;
+            const csrfRes = await fetch(csrfUrl, {
               method: 'GET',
               credentials: 'include',
               cache: 'no-store',
@@ -719,7 +724,7 @@ const App = {
         if (needsCsrf) {
           let csrf = readCsrfFromCookies();
           if (!csrf) {
-            csrf = await fetchFreshCsrf();
+            csrf = await fetchFreshCsrf(false);
           }
           if (csrf) headers['X-CSRF-Token'] = csrf;
         }
@@ -793,7 +798,7 @@ const App = {
                 const parsed403 = JSON.parse(text);
                 if (parsed403 && parsed403.error_code === 'CSRF_FAILED') {
                   csrfRefreshed = true;
-                  const freshToken = await fetchFreshCsrf();
+                  const freshToken = await fetchFreshCsrf(true);
                   if (freshToken) {
                     headers['X-CSRF-Token'] = freshToken;
                     attempt = Math.max(-1, attempt - 1);
@@ -5580,6 +5585,8 @@ const App = {
   },
 
   async sendSignupVerificationCode() {
+    if (this._sendingRegOtp) return;
+
     const emailInput = document.getElementById('reg-email');
     const firstNameInput = document.getElementById('reg-first-name');
     const codeInput = document.getElementById('reg-verification-code');
@@ -5608,6 +5615,7 @@ const App = {
       this._regOtpCooldownTimer = null;
     }
 
+    this._sendingRegOtp = true;
     this._regOtpTargetEmail = email;
     if (btn) {
       btn.disabled = true;
@@ -5674,6 +5682,8 @@ const App = {
         btn.style.opacity = '1';
         btn.textContent = 'Send Code';
       }
+    } finally {
+      this._sendingRegOtp = false;
     }
   },
 
@@ -5848,7 +5858,7 @@ const App = {
     } finally {
       if (submitBtn) {
         submitBtn.disabled = false;
-        submitBtn.textContent = 'Create Account';
+        submitBtn.textContent = 'Sign Up';
       }
     }
   },

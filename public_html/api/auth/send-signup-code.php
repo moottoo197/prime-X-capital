@@ -39,11 +39,11 @@ if (($existing['success'] && !empty($existing['data'][0])) || primex_find_profil
 $ip = function_exists('primex_get_client_ip')
     ? primex_get_client_ip()
     : (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown');
-if (!primex_check_email_rate_limit('signup_otp_ip', $ip, 30, 900, 3)) {
+if (!primex_check_email_rate_limit('signup_otp_ip', $ip, 50, 900, 2)) {
     sendError('RATE_LIMITED', 'Too many verification code requests from this network. Please wait a few minutes.', 429);
 }
-if (!primex_check_email_rate_limit('signup_otp_email', $email, 5, 900, 45)) {
-    sendError('RATE_LIMITED', 'Please wait at least 45 seconds before requesting another verification code.', 429);
+if (!primex_check_email_rate_limit('signup_otp_email', $email, 8, 900, 25)) {
+    sendError('RATE_LIMITED', 'Please wait at least 25 seconds before requesting another verification code.', 429);
 }
 
 $otpRes = primex_issue_signup_otp($supabase, $email, 600);
@@ -52,15 +52,18 @@ if (empty($otpRes['success']) || empty($otpRes['code'])) {
 }
 
 $tpl = primex_email_template_signup_code($firstName, (string)$otpRes['code'], 10);
-$mailRes = primex_send_templated_email($email, $tpl);
+$mailRes = primex_send_templated_email($email, $tpl, null, ['purpose' => 'signup_otp']);
 
 if (empty($mailRes['success'])) {
-    primex_record_log('EMAIL', 'SIGNUP_OTP_SEND_FAILED', 'Failed dispatching sign-up verification code', [], 'WARNING', null, $email);
+    primex_record_log('EMAIL', 'SIGNUP_OTP_SEND_FAILED', 'Failed dispatching sign-up verification code', [
+        'stage'     => (string)($mailRes['stage'] ?? 'unknown'),
+        'smtp_code' => (int)($mailRes['code'] ?? 0),
+    ], 'WARNING', null, $email);
     sendError('EMAIL_SEND_FAILED', 'Unable to send verification email right now. Please verify your email address or try again shortly.', 503);
 }
 
-primex_record_email_rate_attempt('signup_otp_ip', $ip, 30, 900);
-primex_record_email_rate_attempt('signup_otp_email', $email, 5, 900);
+primex_record_email_rate_attempt('signup_otp_ip', $ip, 50, 900);
+primex_record_email_rate_attempt('signup_otp_email', $email, 8, 900);
 
 primex_record_log('EMAIL', 'SIGNUP_OTP_SENT', 'Sign-up verification code dispatched', ['expires_minutes' => 10], 'INFO', null, $email);
 

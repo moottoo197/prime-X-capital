@@ -90,7 +90,7 @@ $changedAtUtc = gmdate('Y-m-d H:i:s') . ' UTC';
 if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
     $appUrl = primex_app_url();
     $tpl = primex_email_template_password_changed($firstName, $changedAtUtc, $appUrl . '/?auth=login', $appUrl . '/?view=support');
-    $mailRes = primex_send_templated_email($email, $tpl);
+    $mailRes = primex_send_templated_email($email, $tpl, null, ['purpose' => 'password_changed', 'user_id' => $userId]);
     primex_record_log(
         'EMAIL',
         !empty($mailRes['success']) ? 'PASSWORD_CHANGED_EMAIL_SENT' : 'PASSWORD_CHANGED_EMAIL_FAILED',

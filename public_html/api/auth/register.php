@@ -68,7 +68,7 @@ if (!$supabase->isConfigured()) {
 
 // Verify that the supplied referral code belongs to an existing account.
 $referralCheck = $supabase->select('profiles', [
-    'referral_code' => 'eq.' . rawurlencode($referralCode),
+    'referral_code' => 'eq.' . $referralCode,
     'select' => 'id,referral_code,is_active',
     'limit' => '1'
 ]);
@@ -81,7 +81,7 @@ if (isset($referrer['is_active']) && !$referrer['is_active']) {
 }
 
 // 1. Check if profile already exists in Supabase
-$existing = $supabase->select('profiles', ['email' => 'eq.' . rawurlencode($email), 'limit' => '1']);
+$existing = $supabase->select('profiles', ['email' => 'eq.' . $email, 'limit' => '1']);
 if (($existing['success'] && !empty($existing['data'][0])) || primex_find_profile_by_email($supabase, $email) !== null) {
     sendError('EMAIL_EXISTS', 'An account with this email already exists. Please log in.', 409);
 }

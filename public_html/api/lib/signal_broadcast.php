@@ -2,9 +2,11 @@
 /**
  * Prime X Capital - Live Signal Email Broadcast Helper
  *
- * Ensures every non-test signal entering its LIVE window sends a single,
- * idempotent email notification to all eligible registered users (deposit >= $100)
- * using fast batched database reads and stale-lock recovery.
+ * Ensures every non-test signal entering its LIVE window sends an idempotent
+ * email notification to all eligible active users (deposit >= $100 non-referral
+ * capital, or active VIP accounts; Additional Signals also require daily credit)
+ * using fast paginated reads, persistent per-signal recipient tracking,
+ * connection-reused SMTP batching, and SMTP analytics telemetry.
  */
 
 declare(strict_types=1);
@@ -75,13 +77,10 @@ if (!function_exists('primex_promote_due_signals')) {
             if ($expTs !== false && $nowTs >= $expTs) continue;
 
             $upd = $supabase->update('trading_signals', ['status' => 'PUBLISHED'], ['id' => 'eq.' . $sigId]);
-            if (!empty($upd['success'])) {
-                $sig['status'] = 'PUBLISHED';
-                $promoted[] = $sig;
-            } else {
-                // Keep in-memory published so broadcast can still evaluate cleanly
-                $sig['status'] = 'PUBLISHED';
-                $promoted[] = $sig;
+            $sig['status'] = 'PUBLISHED';
+            $promoted[] = $sig;
+            if (empty($upd['success'])) {
+                error_log('[PrimeX Broadcast] Note: live status promotion kept in-memory for ' . $sigId);
             }
         }
         unset($sig);
@@ -89,10 +88,58 @@ if (!function_exists('primex_promote_due_signals')) {
     }
 }
 
+if (!function_exists('primex_signal_broadcast_state_path')) {
+    function primex_signal_broadcast_state_path(string $sigId): string {
+        $safeId = substr(preg_replace('/[^A-Za-z0-9._-]/', '_', $sigId), 0, 96);
+        $dir = dirname(__DIR__, 3) . '/server/storage/signal_broadcasts';
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0750, true);
+        }
+        if (is_dir($dir) && is_writable($dir)) {
+            return $dir . '/' . $safeId . '.json';
+        }
+        return rtrim(sys_get_temp_dir(), '/\\') . '/primex_sig_bc_' . $safeId . '.json';
+    }
+}
+
+if (!function_exists('primex_load_signal_sent_map')) {
+    function primex_load_signal_sent_map(string $sigId): array {
+        $path = primex_signal_broadcast_state_path($sigId);
+        if (!is_file($path) || !is_readable($path)) {
+            return [];
+        }
+        $raw = @file_get_contents($path);
+        if (!is_string($raw) || $raw === '') {
+            return [];
+        }
+        $decoded = json_decode($raw, true);
+        return is_array($decoded['sent_emails'] ?? null) ? $decoded['sent_emails'] : [];
+    }
+}
+
+if (!function_exists('primex_save_signal_sent_map')) {
+    function primex_save_signal_sent_map(string $sigId, array $sentMap): void {
+        try {
+            $path = primex_signal_broadcast_state_path($sigId);
+            $payload = json_encode([
+                'signal_id'   => $sigId,
+                'updated_at'  => gmdate('Y-m-d\TH:i:s\Z'),
+                'sent_emails' => $sentMap,
+            ], JSON_UNESCAPED_SLASHES);
+            if ($payload !== false) {
+                @file_put_contents($path, $payload, LOCK_EX);
+                if (is_file($path)) {
+                    @chmod($path, 0600);
+                }
+            }
+        } catch (Throwable $e) {}
+    }
+}
+
 if (!function_exists('primex_batch_compute_user_eligibility')) {
     /**
-     * Computes eligible capital and non-referral assets for ALL users using a single
-     * parallel selectMany() round-trip instead of N+1 per-user Supabase queries.
+     * Computes eligible capital and non-referral assets for ALL users using parallel
+     * selectMany() with full PostgREST pagination fallback if any table exceeds 1000 rows.
      */
     function primex_batch_compute_user_eligibility(SupabaseClient $supabase): array {
         $batch = $supabase->selectMany([
@@ -117,12 +164,12 @@ if (!function_exists('primex_batch_compute_user_eligibility')) {
             'add_settings' => [
                 'table' => 'system_settings',
                 'params' => ['setting_key' => 'like.ADD_SIG_USER_%', 'select' => 'setting_key,setting_value'],
-                'headers' => ['Range: 0-4999']
+                'headers' => ['Range: 0-9999']
             ],
             'add_execs' => [
                 'table' => 'user_signal_executions',
                 'params' => ['signal_id' => 'like.sig_add_%', 'select' => 'user_id,signal_id,executed_at,created_at'],
-                'headers' => ['Range: 0-4999']
+                'headers' => ['Range: 0-9999']
             ]
         ]);
 
@@ -222,9 +269,9 @@ if (!function_exists('primex_batch_compute_user_eligibility')) {
             }
         }
 
-        // Additional-signal records keyed by sanitized user ID
+        // Additional-signal records keyed by user ID (using paginated extractor for large user counts)
         $addRecordsByUser = [];
-        $addSettings = ($batch['add_settings']['success'] ?? false) && is_array($batch['add_settings']['data'] ?? null) ? $batch['add_settings']['data'] : [];
+        $addSettings = $extractAll('add_settings', 'system_settings', ['setting_key' => 'like.ADD_SIG_USER_%', 'select' => 'setting_key,setting_value']);
         foreach ($addSettings as $row) {
             $decoded = json_decode((string)($row['setting_value'] ?? ''), true);
             if (is_array($decoded) && !empty($decoded['user_id'])) {
@@ -232,7 +279,7 @@ if (!function_exists('primex_batch_compute_user_eligibility')) {
             }
         }
         $addExecByUser = [];
-        $addExecs = ($batch['add_execs']['success'] ?? false) && is_array($batch['add_execs']['data'] ?? null) ? $batch['add_execs']['data'] : [];
+        $addExecs = $extractAll('add_execs', 'user_signal_executions', ['signal_id' => 'like.sig_add_%', 'select' => 'user_id,signal_id,executed_at,created_at']);
         foreach ($addExecs as $ex) {
             $uid = trim((string)($ex['user_id'] ?? ''));
             if ($uid !== '') $addExecByUser[$uid][] = $ex;
@@ -255,10 +302,10 @@ if (!function_exists('primex_batch_compute_user_eligibility')) {
             $addSummary = primex_summarize_additional_signal_record($addRec, $addExecByUser[$uid] ?? []);
 
             $out[$uid] = [
-                'eligible_capital' => $eligibleCapital,
-                'non_referral_assets' => $nonReferralPool,
-                'future_total_usdt' => $futureTotal,
-                'can_use_additional_today' => ((int)($addSummary['remaining'] ?? 0) > 0 && !empty($addSummary['can_use_today']))
+                'eligible_capital'         => $eligibleCapital,
+                'non_referral_assets'      => $nonReferralPool,
+                'future_total_usdt'        => $futureTotal,
+                'can_use_additional_today' => ((int)($addSummary['remaining'] ?? 0) > 0 && !empty($addSummary['can_use_today'])),
             ];
         }
 
@@ -288,17 +335,17 @@ if (!function_exists('primex_broadcast_signal_live_if_needed')) {
             if (strpos($lockVal, 'LOCKED:') === 0) {
                 $lockedIso = substr($lockVal, 7);
                 $lockedTs = strtotime($lockedIso);
-                // If locked recently (< 90s), another request is actively dispatching emails
                 if ($lockedTs !== false && (time() - $lockedTs) < 90) {
                     return ['sent' => 0, 'skipped' => true, 'reason' => 'broadcast_in_progress'];
                 }
-                // Stale lock (> 90s from a killed/timed-out request): recover and retry
             }
-        }
-
-        $smtp = primex_load_smtp_config($supabase);
-        if (empty($smtp['user']) || empty($smtp['pass'])) {
-            return ['sent' => 0, 'skipped' => true, 'reason' => 'smtp_not_configured'];
+            if (strpos($lockVal, 'PARTIAL:') === 0) {
+                $parts = explode(':', $lockVal, 4);
+                $partialTs = isset($parts[3]) ? strtotime($parts[3]) : false;
+                if ($partialTs !== false && (time() - $partialTs) < 45) {
+                    return ['sent' => 0, 'skipped' => true, 'reason' => 'retry_cooldown'];
+                }
+            }
         }
 
         $lockUpsert = $supabase->upsert('system_settings', [[
@@ -318,11 +365,33 @@ if (!function_exists('primex_broadcast_signal_live_if_needed')) {
             'order' => 'created_at.asc'
         ], 2000);
         if (empty($profilesRes['success']) || !is_array($profilesRes['data'])) {
+            try {
+                $supabase->upsert('system_settings', [[
+                    'setting_key' => $lockKey,
+                    'setting_value' => 'PARTIAL:0:0:' . gmdate('Y-m-d\TH:i:s\Z'),
+                    'updated_at' => gmdate('Y-m-d H:i:s')
+                ]], 'setting_key');
+            } catch (Throwable $e) {}
             return ['sent' => 0, 'skipped' => true, 'reason' => 'profiles_unavailable'];
         }
 
-        // Batch-compute every user's eligibility in a single parallel selectMany() round-trip
+        // Skip anyone who already confirmed this signal
+        $alreadyExecUsers = [];
+        $execRes = $supabase->selectAll('user_signal_executions', [
+            'signal_id' => 'eq.' . $sigId,
+            'select' => 'user_id'
+        ], 2000);
+        if (!empty($execRes['success']) && is_array($execRes['data'])) {
+            foreach ($execRes['data'] as $exRow) {
+                $exUid = trim((string)($exRow['user_id'] ?? ''));
+                if ($exUid !== '') {
+                    $alreadyExecUsers[$exUid] = true;
+                }
+            }
+        }
+
         $eligibilityMap = primex_batch_compute_user_eligibility($supabase);
+        $alreadySentMap = primex_load_signal_sent_map($sigId);
 
         $symbol = strtoupper(trim((string)($signal['symbol'] ?? 'BTC/USDT')));
         $direction = strtoupper(trim((string)($signal['direction'] ?? 'BUY')));
@@ -332,10 +401,14 @@ if (!function_exists('primex_broadcast_signal_live_if_needed')) {
         $duration = max(1, (int)($signal['duration_minutes'] ?? 15));
         $signalsUrl = primex_app_url() . '/?view=signals';
         $minDepositRequired = 100.0;
+        $purposeKey = $isAdditional ? 'signal_additional_live' : 'signal_live';
 
-        $sentCount = 0;
+        $smtp = primex_load_smtp_config($supabase);
+        $queuedMessages = [];
         $eligibleRecipientCount = 0;
+        $alreadySentCount = 0;
         $seenEmails = [];
+
         foreach ($profilesRes['data'] as $profile) {
             if (array_key_exists('is_active', $profile) && $profile['is_active'] !== null) {
                 $isActiveVal = filter_var($profile['is_active'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
@@ -348,20 +421,30 @@ if (!function_exists('primex_broadcast_signal_live_if_needed')) {
             if ($uid === '' || $email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) continue;
             if (isset($seenEmails[$email])) continue;
             $seenEmails[$email] = true;
+            if (isset($alreadyExecUsers[$uid])) continue;
 
+            $role = strtoupper(trim((string)($profile['role'] ?? 'USER')));
+            $isVip = ($role === 'VIP');
             $elig = $eligibilityMap[$uid] ?? null;
-            if (!$elig) continue;
 
-            $eligibleCapital = (float)($elig['eligible_capital'] ?? 0.0);
-            $nonReferralAssets = (float)($elig['non_referral_assets'] ?? 0.0);
-            if ($eligibleCapital < $minDepositRequired || $nonReferralAssets < $minDepositRequired) {
-                continue;
-            }
-            if ($isAdditional && empty($elig['can_use_additional_today'])) {
-                continue;
+            if ($isAdditional) {
+                if (!$elig || empty($elig['can_use_additional_today'])) {
+                    continue;
+                }
+            } else {
+                $eligibleCapital = (float)($elig['eligible_capital'] ?? 0.0);
+                $nonReferralAssets = (float)($elig['non_referral_assets'] ?? 0.0);
+                if (!$isVip && ($eligibleCapital < $minDepositRequired || $nonReferralAssets < $minDepositRequired)) {
+                    continue;
+                }
             }
 
             $eligibleRecipientCount++;
+            if (isset($alreadySentMap[$email])) {
+                $alreadySentCount++;
+                continue;
+            }
+
             $name = trim((string)($profile['full_name'] ?? ''));
             if ($name === '') {
                 $name = trim((string)($profile['first_name'] ?? '') . ' ' . (string)($profile['last_name'] ?? ''));
@@ -376,30 +459,68 @@ if (!function_exists('primex_broadcast_signal_live_if_needed')) {
                 $signalsUrl,
                 $isAdditional
             );
-            $mailRes = primex_send_templated_email($email, $template, $smtp);
-            if (!empty($mailRes['success'])) {
-                $sentCount++;
-            }
+            $queuedMessages[] = [
+                'to'      => $email,
+                'subject' => (string)$template['subject'],
+                'html'    => (string)$template['html'],
+                'text'    => (string)$template['text'],
+                'meta'    => [
+                    'purpose'   => $purposeKey,
+                    'signal_id' => $sigId,
+                    'user_id'   => $uid,
+                ],
+            ];
         }
+
+        $sentNow = 0;
+        $failedNow = 0;
+        if (!empty($queuedMessages)) {
+            $batchResult = primex_send_smtp_batch($queuedMessages, $smtp, 20);
+            $sentNow = (int)($batchResult['sent'] ?? 0);
+            $failedNow = (int)($batchResult['failed'] ?? 0);
+            $nowUtc = gmdate('Y-m-d\TH:i:s\Z');
+            foreach ((array)($batchResult['sent_recipients'] ?? []) as $sentEmail) {
+                $alreadySentMap[$sentEmail] = $nowUtc;
+            }
+            primex_save_signal_sent_map($sigId, $alreadySentMap);
+        }
+
+        $totalSentAllAttempts = $alreadySentCount + $sentNow;
+        $lockStateValue = ($failedNow > 0 && $totalSentAllAttempts < $eligibleRecipientCount)
+            ? ('PARTIAL:' . $totalSentAllAttempts . ':' . $eligibleRecipientCount . ':' . gmdate('Y-m-d\TH:i:s\Z'))
+            : ('SENT:' . $totalSentAllAttempts . ':' . gmdate('Y-m-d\TH:i:s\Z'));
 
         try {
             $supabase->upsert('system_settings', [[
                 'setting_key' => $lockKey,
-                'setting_value' => 'SENT:' . $sentCount . ':' . gmdate('Y-m-d\TH:i:s\Z'),
+                'setting_value' => $lockStateValue,
                 'updated_at' => gmdate('Y-m-d H:i:s')
             ]], 'setting_key');
         } catch (Throwable $e) {}
 
         if (function_exists('primex_record_log')) {
-            primex_record_log('SIGNAL', 'SIGNAL_LIVE_EMAIL_BROADCAST', "Live signal broadcast completed for {$symbol}", [
-                'signal_id' => $sigId,
-                'eligible_users' => $eligibleRecipientCount,
-                'emails_sent' => $sentCount,
-                'is_additional' => $isAdditional
-            ], 'INFO');
+            primex_record_log(
+                'SIGNAL',
+                $failedNow > 0 && $sentNow === 0 ? 'SIGNAL_LIVE_EMAIL_FAILED' : 'SIGNAL_LIVE_EMAIL_BROADCAST',
+                "Live signal broadcast finished for {$symbol} ({$sentNow} sent, {$failedNow} failed of {$eligibleRecipientCount} eligible)",
+                [
+                    'signal_id' => $sigId,
+                    'eligible_users' => $eligibleRecipientCount,
+                    'emails_sent' => $sentNow,
+                    'emails_failed' => $failedNow,
+                    'total_sent_for_signal' => $totalSentAllAttempts,
+                    'is_additional' => $isAdditional
+                ],
+                $failedNow > 0 ? 'WARNING' : 'INFO'
+            );
         }
 
-        return ['sent' => $sentCount, 'eligible' => $eligibleRecipientCount, 'skipped' => false];
+        return [
+            'sent'     => $sentNow,
+            'failed'   => $failedNow,
+            'eligible' => $eligibleRecipientCount,
+            'skipped'  => false,
+        ];
     }
 }
 

@@ -199,7 +199,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         gmdate('Y-m-d H:i:s') . ' UTC',
                         primex_app_url() . '/?view=wallet'
                     );
-                    $mailRes = primex_send_templated_email($recipientEmail, $tpl);
+                    $mailRes = primex_send_templated_email($recipientEmail, $tpl, null, ['purpose' => 'deposit_status', 'user_id' => $depUserId]);
                     if (empty($mailRes['success'])) {
                         primex_record_log('EMAIL', 'ADMIN_DEPOSIT_MAIL_FAILED', (string)($mailRes['message'] ?? 'Mail delivery failed'), [
                             'deposit_id' => $depId,
