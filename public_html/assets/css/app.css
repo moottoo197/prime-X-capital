@@ -9470,11 +9470,11 @@ body.lang-feature-disabled #google_translate_element {
 }
 .av-tour-card {
   position: fixed;
-  width: min(336px, calc(100vw - 24px));
+  width: min(356px, calc(100vw - 24px));
   background: #FFFFFF;
   border: 1px solid #DCE5F5;
   border-radius: 18px;
-  padding: 16px;
+  padding: 18px;
   box-shadow: 0 22px 54px rgba(15, 23, 42, 0.28);
   z-index: 12002;
   transition: top 0.26s ease, left 0.26s ease;
@@ -9484,7 +9484,7 @@ body.lang-feature-disabled #google_translate_element {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 .av-tour-step-pill {
   font-size: 11px;
@@ -9493,48 +9493,54 @@ body.lang-feature-disabled #google_translate_element {
   background: #EFF4FF;
   border: 1px solid #DBEAFE;
   border-radius: 999px;
-  padding: 3px 10px;
+  padding: 4px 10px;
 }
 .av-tour-skip-btn {
   background: none;
   border: none;
   color: #64748B;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 700;
   cursor: pointer;
-  padding: 2px 6px;
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: 8px;
 }
 .av-tour-skip-btn:hover {
   color: #0F172A;
+  background: #F1F5F9;
 }
 .av-tour-title {
   margin: 0 0 6px;
-  font-size: 16px;
+  font-size: 16.5px;
   font-weight: 800;
   color: #0F172A;
 }
 .av-tour-desc {
-  margin: 0 0 14px;
+  margin: 0 0 16px;
   font-size: 13px;
   color: #475569;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 .av-tour-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 .av-tour-dots {
   display: flex;
   gap: 5px;
   align-items: center;
+  flex-wrap: wrap;
 }
 .av-tour-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: #CBD5E1;
+  transition: width 0.2s ease, background-color 0.2s ease;
 }
 .av-tour-dot.active {
   width: 18px;
@@ -9543,27 +9549,28 @@ body.lang-feature-disabled #google_translate_element {
 }
 .av-tour-btns {
   display: flex;
-  gap: 7px;
+  gap: 8px;
+  margin-left: auto;
 }
 .av-tour-prev-btn {
-  min-height: 36px;
-  padding: 0 12px;
+  min-height: 42px;
+  padding: 0 14px;
   border-radius: 10px;
   border: 1px solid #E2E8F0;
   background: #F8FAFC;
   color: #0F172A;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
 }
 .av-tour-next-btn {
-  min-height: 36px;
-  padding: 0 15px;
+  min-height: 42px;
+  padding: 0 18px;
   border-radius: 10px;
   border: none;
   background: #0052FF;
   color: #FFFFFF;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 800;
   cursor: pointer;
   box-shadow: 0 4px 12px rgba(0, 82, 255, 0.24);

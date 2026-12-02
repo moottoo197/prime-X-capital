@@ -350,17 +350,38 @@ if (!function_exists('primex_console_clear_user_category')) {
         $deleted = 0;
 
         if ($category === 'deposits') {
+            $depRowsRes = $supabase->selectAll('deposits', ['user_id' => 'eq.' . $userId, 'select' => 'id'], 1000);
             $r = $supabase->delete('deposits', ['user_id' => 'eq.' . $userId]);
             if (empty($r['success'])) {
                 return ['success' => false, 'error' => (string)($r['message'] ?? 'Failed to clear user deposits.')];
             }
             $deleted = is_array($r['data'] ?? null) ? count($r['data']) : 0;
+            $supabase->delete('ledger_entries', ['user_id' => 'eq.' . $userId, 'entry_type' => 'eq.DEPOSIT']);
+            $supabase->delete('ledger_entries', ['user_id' => 'eq.' . $userId, 'description' => 'like.[DEPOSIT]*']);
+            if (!empty($depRowsRes['success']) && is_array($depRowsRes['data'] ?? null)) {
+                foreach ($depRowsRes['data'] as $dr) {
+                    $did = trim((string)($dr['id'] ?? ''));
+                    if ($did !== '') {
+                        $supabase->delete('ledger_entries', ['reference_id' => 'eq.' . $did]);
+                    }
+                }
+            }
         } elseif ($category === 'withdrawals') {
+            $wdRowsRes = $supabase->selectAll('withdrawals', ['user_id' => 'eq.' . $userId, 'select' => 'id'], 1000);
             $r = $supabase->delete('withdrawals', ['user_id' => 'eq.' . $userId]);
             if (empty($r['success'])) {
                 return ['success' => false, 'error' => (string)($r['message'] ?? 'Failed to clear user withdrawals.')];
             }
             $deleted = is_array($r['data'] ?? null) ? count($r['data']) : 0;
+            $supabase->delete('ledger_entries', ['user_id' => 'eq.' . $userId, 'entry_type' => 'in.(WITHDRAWAL,REFUND)']);
+            if (!empty($wdRowsRes['success']) && is_array($wdRowsRes['data'] ?? null)) {
+                foreach ($wdRowsRes['data'] as $wr) {
+                    $wid = trim((string)($wr['id'] ?? ''));
+                    if ($wid !== '') {
+                        $supabase->delete('ledger_entries', ['reference_id' => 'eq.' . $wid]);
+                    }
+                }
+            }
         } elseif ($category === 'kyc') {
             $r = $supabase->delete('kyc_submissions', ['user_id' => 'eq.' . $userId]);
             if (empty($r['success'])) {
@@ -512,18 +533,21 @@ if (!function_exists('primex_console_purge_category')) {
 
         if ($category === 'all_deposits') {
             $r = primex_console_delete_all_rows($supabase, 'deposits', 'id_any');
+            $supabase->delete('ledger_entries', ['entry_type' => 'eq.DEPOSIT']);
+            $supabase->delete('ledger_entries', ['description' => 'like.[DEPOSIT]*']);
             return [
                 'success' => (bool)$r['success'],
-                'summary' => "Cleared {$r['deleted']} deposit record(s) from the platform.",
+                'summary' => "Cleared {$r['deleted']} deposit record(s) and matching deposit ledger entries from the platform.",
                 'error' => $r['error'],
             ];
         }
 
         if ($category === 'all_withdrawals') {
             $r = primex_console_delete_all_rows($supabase, 'withdrawals', 'id_any');
+            $supabase->delete('ledger_entries', ['entry_type' => 'in.(WITHDRAWAL,REFUND)']);
             return [
                 'success' => (bool)$r['success'],
-                'summary' => "Cleared {$r['deleted']} withdrawal record(s) from the platform.",
+                'summary' => "Cleared {$r['deleted']} withdrawal record(s) and matching withdrawal ledger entries from the platform.",
                 'error' => $r['error'],
             ];
         }
@@ -620,7 +644,8 @@ if (!function_exists('primex_console_delete_single_record')) {
             if (empty($r['success'])) {
                 return ['success' => false, 'error' => (string)($r['message'] ?? 'Failed to delete deposit record.')];
             }
-            return ['success' => true, 'summary' => "Deleted deposit record {$recordId}."];
+            $supabase->delete('ledger_entries', ['reference_id' => 'eq.' . $recordId]);
+            return ['success' => true, 'summary' => "Deleted deposit record {$recordId} and its ledger reference."];
         }
 
         if ($type === 'withdrawal') {
@@ -628,7 +653,8 @@ if (!function_exists('primex_console_delete_single_record')) {
             if (empty($r['success'])) {
                 return ['success' => false, 'error' => (string)($r['message'] ?? 'Failed to delete withdrawal record.')];
             }
-            return ['success' => true, 'summary' => "Deleted withdrawal record {$recordId}."];
+            $supabase->delete('ledger_entries', ['reference_id' => 'eq.' . $recordId]);
+            return ['success' => true, 'summary' => "Deleted withdrawal record {$recordId} and its ledger reference."];
         }
 
         if ($type === 'kyc') {

@@ -2791,32 +2791,51 @@ const App = {
     }
   },
 
-  /* Guided New-User Onboarding Tour (Deposit, Withdrawal, KYC, Avatar) */
+  /* Guided New-User Onboarding Tour (Deposit, Withdraw, Confirm Signals, KYC, Name, PIN, Avatar) */
   getOnboardingTourSteps() {
     return [
       {
         view: 'home',
         targetId: 'home-action-deposit',
         title: '1. Deposit Funds',
-        desc: 'Tap Deposit to view your USDT wallet address and submit transfers. Minimum deposit is $100, and $300+ unlocks Additional Signals.'
+        desc: 'Tap Deposit to view your permanent USDT wallet address and submit transfers. Minimum deposit is $100, and $300+ unlocks Additional Signals.'
       },
       {
         view: 'home',
         targetId: 'home-action-withdraw',
         title: '2. Withdraw Earnings',
-        desc: 'Tap Withdrawal anytime to request payouts using your bound USDT address and 6-digit fund withdrawal PIN.'
+        desc: 'Tap Withdrawal anytime to request USDT payouts using your bound withdrawal address and 6-digit fund withdrawal PIN.'
+      },
+      {
+        view: 'signals',
+        targetId: 'signals-live-terminal',
+        fallbackTargetId: 'home-action-signals',
+        title: '3. Confirm Trading Signals',
+        desc: 'Open Trading Signals to view live Entry, Target (TP1/TP2), and Stop Loss levels—then tap the Confirm button during a live signal window to lock in returns.'
       },
       {
         view: 'home',
         targetId: 'home-user-kyc-badge',
-        title: '3. Submit KYC Verification',
-        desc: 'Tap your verification status badge here to submit your ID document and selfie for fast Tier 2 verification.'
+        title: '4. Verify Identity (KYC)',
+        desc: 'Tap your KYC status badge to upload your ID document and selfie for fast Tier 2 verification and full withdrawal clearance.'
+      },
+      {
+        view: 'settings',
+        targetId: 'settings-name-row',
+        title: '5. Change Your Name',
+        desc: 'Tap First & Last Name here in Settings to set or update the display name shown across your dashboard profile.'
+      },
+      {
+        view: 'settings',
+        targetId: 'settings-withdrawal-pin-row',
+        title: '6. Change Withdrawal PIN',
+        desc: 'Update or reset your 6-digit fund password (Withdrawal PIN) anytime using instant email OTP verification before requesting payouts.'
       },
       {
         view: 'settings',
         targetId: 'settings-avatar-row',
-        title: '4. Choose Your Avatar',
-        desc: 'Customize your account avatar from our collection right here in Settings—it updates across your header and profile.'
+        title: '7. Select Profile Avatar',
+        desc: 'Choose a custom profile avatar from our curated collection—it syncs immediately across your header and account views.'
       }
     ];
   },
@@ -2865,7 +2884,8 @@ const App = {
     this.state._tourStep = idx;
     const step = steps[idx];
 
-    if (step.view && this.state.currentView !== step.view) {
+    const switchedView = Boolean(step.view && this.state.currentView !== step.view);
+    if (switchedView) {
       this.navigate(step.view);
     }
 
@@ -2885,36 +2905,47 @@ const App = {
     if (prevBtn) prevBtn.style.visibility = idx === 0 ? 'hidden' : 'visible';
     if (nextBtn) nextBtn.textContent = idx === steps.length - 1 ? 'Finish' : 'Next';
 
-    setTimeout(() => this.positionTourSpotlight(), 80);
+    setTimeout(() => this.positionTourSpotlight(), switchedView ? 140 : 70);
   },
 
   positionTourSpotlight() {
     const steps = this.getOnboardingTourSteps();
     const idx = Math.max(0, Math.min(steps.length - 1, Number(this.state._tourStep || 0)));
     const step = steps[idx];
-    const target = document.getElementById(step.targetId);
+    let target = document.getElementById(step.targetId);
+    if ((!target || target.offsetParent === null) && step.fallbackTargetId) {
+      const fb = document.getElementById(step.fallbackTargetId);
+      if (fb) target = fb;
+    }
     const spot = document.getElementById('av-tour-spotlight');
     const card = document.getElementById('av-tour-card');
     if (!spot || !card) return;
 
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    if (!target) {
+    if (!target || target.offsetParent === null) {
       spot.style.display = 'none';
-      card.style.left = `${Math.max(16, (vw - card.offsetWidth) / 2)}px`;
-      card.style.top = `${Math.max(24, (vh - card.offsetHeight) / 2)}px`;
+      const cw = Math.min(356, vw - 24);
+      const ch = card.offsetHeight || 200;
+      card.style.left = `${Math.max(12, (vw - cw) / 2)}px`;
+      card.style.top = `${Math.max(20, (vh - ch) / 2)}px`;
       return;
     }
 
-    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    try {
+      target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+    } catch (e) {
+      target.scrollIntoView();
+    }
+
     setTimeout(() => {
       if (!this.state._tourActive) return;
       const rect = target.getBoundingClientRect();
       const pad = 8;
       const left = Math.max(8, rect.left - pad);
-      const top = Math.max(8, rect.top - pad);
-      const width = Math.min(vw - left - 8, rect.width + pad * 2);
-      const height = Math.min(vh - top - 8, rect.height + pad * 2);
+      const top = Math.max(8, Math.min(vh - 64, rect.top - pad));
+      const width = Math.max(40, Math.min(vw - left - 8, rect.width + pad * 2));
+      const height = Math.max(40, Math.min(vh - top - 8, rect.height + pad * 2));
 
       spot.style.display = 'block';
       spot.style.left = `${left}px`;
@@ -2922,19 +2953,25 @@ const App = {
       spot.style.width = `${width}px`;
       spot.style.height = `${height}px`;
 
-      const cardW = Math.min(340, vw - 32);
-      const cardH = card.offsetHeight || 200;
+      const cardW = Math.min(356, vw - 24);
+      const cardH = card.offsetHeight || 210;
       const spaceBelow = vh - (top + height) - 16;
-      let cardTop = spaceBelow >= cardH
-        ? (top + height + 14)
-        : Math.max(16, top - cardH - 14);
-      if (cardTop + cardH > vh - 12) cardTop = Math.max(16, vh - cardH - 16);
+      const spaceAbove = top - 16;
+      let cardTop;
+      if (spaceBelow >= cardH) {
+        cardTop = top + height + 14;
+      } else if (spaceAbove >= cardH) {
+        cardTop = top - cardH - 14;
+      } else {
+        cardTop = Math.max(14, vh - cardH - 18);
+      }
+      cardTop = Math.max(12, Math.min(vh - cardH - 12, cardTop));
       const centeredLeft = left + (width / 2) - (cardW / 2);
-      const cardLeft = Math.max(16, Math.min(vw - cardW - 16, centeredLeft));
+      const cardLeft = Math.max(12, Math.min(vw - cardW - 12, centeredLeft));
 
       card.style.left = `${cardLeft}px`;
       card.style.top = `${cardTop}px`;
-    }, 180);
+    }, 200);
   },
 
   nextTourStep() {
@@ -6227,22 +6264,43 @@ const App = {
       const res = await this.api('/admin/overview.php');
       if (res && res.success && res.data) {
         this.state.adminMetrics = res.data;
-        const m = res.data.metrics || {};
-        this.syncAdminQueueBadges({
-          kyc: m.kyc_pending ?? 0,
-          deposits: m.pending_deposits ?? 0,
-          withdrawals: m.pending_withdrawals ?? 0,
-          supportNeeds: m.support_needs_reply ?? 0,
-          supportOpen: m.support_open ?? 0
-        });
         if (this.state.adminTab === 'overview') {
-          this.renderAdminOverviewPendingKyc(res.data.pending_kyc_preview || []);
+          this.renderAdminOverview();
+        } else {
+          const m = res.data.metrics || {};
+          this.syncAdminQueueBadges({
+            kyc: m.kyc_pending ?? 0,
+            deposits: m.pending_deposits ?? 0,
+            withdrawals: m.pending_withdrawals ?? 0,
+            supportNeeds: m.support_needs_reply ?? 0,
+            supportOpen: m.support_open ?? 0
+          });
         }
       }
     } catch (e) {}
     finally {
       this._refreshAdminBadgesBusy = false;
     }
+  },
+
+  buildMiniSparkPath(values = []) {
+    const arr = Array.isArray(values) && values.length ? values.map(v => Math.max(0, Number(v) || 0)) : [0, 0, 0, 0, 0, 0, 0];
+    const maxV = Math.max(...arr);
+    if (maxV <= 0) return 'M0 24 L120 24';
+    const w = 120;
+    const pts = arr.map((v, idx) => {
+      const x = (w * idx) / Math.max(1, arr.length - 1);
+      const y = 24 - (v / maxV) * 19;
+      return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)) };
+    });
+    let d = `M ${pts[0].x} ${pts[0].y}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i];
+      const p1 = pts[i + 1];
+      const cx = Number(((p0.x + p1.x) / 2).toFixed(1));
+      d += ` C ${cx} ${p0.y}, ${cx} ${p1.y}, ${p1.x} ${p1.y}`;
+    }
+    return d;
   },
 
   renderAdminOverview() {
@@ -6259,12 +6317,22 @@ const App = {
     const elWithdrawals = document.getElementById('adm-withdrawals');
     const elVolume = document.getElementById('adm-volume');
 
-    if (elUsers) elUsers.textContent = m.total_users || 0;
-    if (elVerified) elVerified.textContent = m.verified_users || 0;
-    if (elKycPending) elKycPending.textContent = m.kyc_pending || 0;
-    if (elDeposits) elDeposits.textContent = `$${Number(m.total_deposits_usdt || 0).toLocaleString()}`;
-    if (elWithdrawals) elWithdrawals.textContent = `$${Number(m.total_withdrawals_usdt || 0).toLocaleString()}`;
-    if (elVolume) elVolume.textContent = `$${Number(m.trading_volume_usdt || 0).toLocaleString()}`;
+    if (elUsers) elUsers.textContent = Number(m.total_users || 0).toLocaleString();
+    if (elVerified) elVerified.textContent = Number(m.verified_users || 0).toLocaleString();
+    if (elKycPending) elKycPending.textContent = Number(m.kyc_pending || 0).toLocaleString();
+    if (elDeposits) elDeposits.textContent = `$${Number(m.total_deposits_usdt || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    if (elWithdrawals) elWithdrawals.textContent = `$${Number(m.total_withdrawals_usdt || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    if (elVolume) elVolume.textContent = `$${Number(m.trading_volume_usdt || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+    const daily = Array.isArray(data.daily_series) ? data.daily_series : [];
+    const usersSparkPath = document.getElementById('adm-spark-users-path');
+    if (usersSparkPath) {
+      usersSparkPath.setAttribute('d', this.buildMiniSparkPath(daily.map(d => Number(d.signups || 0))));
+    }
+    const depsSparkPath = document.getElementById('adm-spark-deposits-path');
+    if (depsSparkPath) {
+      depsSparkPath.setAttribute('d', this.buildMiniSparkPath(daily.map(d => Number(d.deposits_usdt || 0))));
+    }
 
     // Update Mode Banner & Button
     const badge = document.getElementById('adm-mode-badge');
@@ -6376,11 +6444,23 @@ const App = {
     const host = document.getElementById('adm-analytics-svg');
     if (!host) return;
 
-    const m = this.state.adminMetrics?.metrics || {};
+    const data = this.state.adminMetrics || {};
+    const m = data.metrics || {};
     const totalDep = Number(m.total_deposits_usdt || 0);
     const totalWith = Number(m.total_withdrawals_usdt || 0);
     const totalUsers = Number(m.total_users || 0);
     const verifiedUsers = Number(m.verified_users || 0);
+    const daily = Array.isArray(data.daily_series) && data.daily_series.length
+      ? data.daily_series
+      : [
+          { label: 'D-6', deposits_usdt: 0, withdrawals_usdt: 0, signups: 0 },
+          { label: 'D-5', deposits_usdt: 0, withdrawals_usdt: 0, signups: 0 },
+          { label: 'D-4', deposits_usdt: 0, withdrawals_usdt: 0, signups: 0 },
+          { label: 'D-3', deposits_usdt: 0, withdrawals_usdt: 0, signups: 0 },
+          { label: 'D-2', deposits_usdt: 0, withdrawals_usdt: 0, signups: 0 },
+          { label: 'D-1', deposits_usdt: 0, withdrawals_usdt: 0, signups: 0 },
+          { label: 'Today', deposits_usdt: 0, withdrawals_usdt: 0, signups: 0 }
+        ];
 
     const headlineEl = document.getElementById('adm-chart-headline');
     const subEl = document.getElementById('adm-chart-sub');
@@ -6388,30 +6468,30 @@ const App = {
     const configs = {
       deposits: {
         headline: `$${totalDep.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-        sub: 'Live platform vault deposits & incoming liquidity flow',
+        sub: `Live platform vault deposits · ${Number(m.pending_deposits || 0)} pending request(s)`,
         stroke: '#0052FF',
         fillTop: 'rgba(0, 82, 255, 0.22)',
         fillBottom: 'rgba(0, 82, 255, 0.01)',
-        weights: [0.32, 0.48, 0.42, 0.66, 0.59, 0.84, 1.0],
-        baseTotal: totalDep
+        values: daily.map(d => Math.max(0, Number(d.deposits_usdt || 0))),
+        isCurrency: true
       },
       withdrawals: {
         headline: `$${totalWith.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-        sub: `Disbursed payouts & ${Number(m.pending_withdrawals || 0)} queued requests`,
+        sub: `Disbursed payouts · ${Number(m.pending_withdrawals || 0)} queued request(s)`,
         stroke: '#0052FF',
         fillTop: 'rgba(59, 130, 246, 0.20)',
         fillBottom: 'rgba(59, 130, 246, 0.01)',
-        weights: [0.28, 0.38, 0.52, 0.44, 0.72, 0.64, 0.92],
-        baseTotal: totalWith
+        values: daily.map(d => Math.max(0, Number(d.withdrawals_usdt || 0))),
+        isCurrency: true
       },
       users: {
         headline: `${totalUsers.toLocaleString()} Accounts (${verifiedUsers} Verified)`,
-        sub: 'Registered account onboarding & KYC verification trajectory',
+        sub: 'Registered account signups (last 7 days, real Supabase data)',
         stroke: '#00B87C',
         fillTop: 'rgba(0, 184, 124, 0.22)',
         fillBottom: 'rgba(0, 184, 124, 0.01)',
-        weights: [0.35, 0.45, 0.54, 0.62, 0.74, 0.86, 1.0],
-        baseTotal: totalUsers
+        values: daily.map(d => Math.max(0, Number(d.signups || 0))),
+        isCurrency: false
       }
     };
 
@@ -6419,23 +6499,33 @@ const App = {
     if (headlineEl) headlineEl.textContent = cfg.headline;
     if (subEl) subEl.textContent = cfg.sub;
 
-    const labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Today'];
+    const labels = daily.map(d => String(d.label || ''));
+    const vals = cfg.values;
+    const maxVal = Math.max(...vals);
+    const hasActivity = maxVal > 0;
+
     const w = 520;
     const h = 165;
-    const padL = 14;
-    const padR = 14;
-    const padT = 18;
+    const padL = 16;
+    const padR = 16;
+    const padT = 22;
     const padB = 26;
     const plotW = w - padL - padR;
     const plotH = h - padT - padB;
+    const baselineY = padT + plotH;
 
-    const pts = cfg.weights.map((ratio, idx) => {
-      const x = padL + (plotW * idx) / (cfg.weights.length - 1);
-      const y = padT + plotH * (1 - ratio * 0.82 - 0.08);
-      return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), label: labels[idx] };
+    const pts = vals.map((val, idx) => {
+      const x = padL + (plotW * idx) / Math.max(1, vals.length - 1);
+      const norm = hasActivity ? (val / maxVal) : 0;
+      const y = baselineY - norm * (plotH * 0.88);
+      return {
+        x: Number(x.toFixed(1)),
+        y: Number(y.toFixed(1)),
+        val,
+        label: labels[idx]
+      };
     });
 
-    // Smooth cubic bezier curve through points
     let linePath = `M ${pts[0].x} ${pts[0].y}`;
     for (let i = 0; i < pts.length - 1; i++) {
       const p0 = pts[i];
@@ -6443,44 +6533,40 @@ const App = {
       const cx = Number(((p0.x + p1.x) / 2).toFixed(1));
       linePath += ` C ${cx} ${p0.y}, ${cx} ${p1.y}, ${p1.x} ${p1.y}`;
     }
-    const areaPath = `${linePath} L ${pts[pts.length - 1].x} ${h - padB} L ${pts[0].x} ${h - padB} Z`;
+    const areaPath = `${linePath} L ${pts[pts.length - 1].x} ${baselineY} L ${pts[0].x} ${baselineY} Z`;
     const gradId = `admChartGrad_${series}`;
     const lastPt = pts[pts.length - 1];
 
-    const gridLines = [0.22, 0.52, 0.82].map(g => {
+    const gridLines = [0.22, 0.55, 0.99].map(g => {
       const gy = Number((padT + plotH * g).toFixed(1));
       return `<line x1="${padL}" y1="${gy}" x2="${w - padR}" y2="${gy}" stroke="#EEF1F6" stroke-width="1" stroke-dasharray="3 4"></line>`;
     }).join('');
 
-    // Secondary soft wave curve matching Image 1 dual-wave aesthetic
-    const subWeights = cfg.weights.map((r, i) => Math.max(0.18, r * (i % 2 === 0 ? 0.66 : 0.78)));
-    const subPts = subWeights.map((ratio, idx) => {
-      const x = padL + (plotW * idx) / (subWeights.length - 1);
-      const y = padT + plotH * (1 - ratio * 0.78 - 0.06);
-      return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)) };
-    });
-    let subLinePath = `M ${subPts[0].x} ${subPts[0].y}`;
-    for (let i = 0; i < subPts.length - 1; i++) {
-      const p0 = subPts[i];
-      const p1 = subPts[i + 1];
-      const cx = Number(((p0.x + p1.x) / 2).toFixed(1));
-      subLinePath += ` C ${cx} ${p0.y}, ${cx} ${p1.y}, ${p1.x} ${p1.y}`;
-    }
-    const subAreaPath = `${subLinePath} L ${subPts[subPts.length - 1].x} ${h - padB} L ${subPts[0].x} ${h - padB} Z`;
-
     const xLabels = pts.map(p =>
-      `<text x="${p.x}" y="${h - 6}" text-anchor="middle" font-size="10.5" font-weight="600" fill="#6B7280">${p.label}</text>`
+      `<text x="${p.x}" y="${h - 6}" text-anchor="middle" font-size="10.5" font-weight="600" fill="#6B7280">${this.escapeHtml(p.label)}</text>`
     ).join('');
 
-    const focusIdx = pts.length - 2;
-    const focusPt = pts[focusIdx];
+    const valueLabels = pts.map((p, idx) => {
+      if (!hasActivity && idx !== pts.length - 1) return '';
+      if (!hasActivity) {
+        const zeroTxt = cfg.isCurrency ? '$0.00' : '0';
+        return `<text x="${p.x}" y="${p.y - 10}" text-anchor="end" font-size="10" font-weight="700" fill="#94A3B8">No activity (${zeroTxt})</text>`;
+      }
+      if (p.val <= 0) return '';
+      const formatted = cfg.isCurrency
+        ? `$${p.val >= 1000 ? `${(p.val / 1000).toFixed(1)}k` : p.val.toLocaleString(undefined, { maximumFractionDigits: 0 })}`
+        : String(p.val);
+      return `<text x="${p.x}" y="${Math.max(12, p.y - 9)}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${cfg.stroke}">${this.escapeHtml(formatted)}</text>`;
+    }).join('');
+
     const dots = pts.map((p, i) => {
-      const r = (i === pts.length - 1 || i === focusIdx) ? 4.5 : 3;
-      return `<circle cx="${p.x}" cy="${p.y}" r="${r}" fill="#FFFFFF" stroke="${cfg.stroke}" stroke-width="${i === pts.length - 1 ? 2.6 : 2}"></circle>`;
+      const activeDot = p.val > 0 || i === pts.length - 1;
+      const r = activeDot ? (i === pts.length - 1 ? 4.5 : 3.5) : 2.5;
+      return `<circle cx="${p.x}" cy="${p.y}" r="${r}" fill="#FFFFFF" stroke="${hasActivity ? cfg.stroke : '#CBD5E1'}" stroke-width="${i === pts.length - 1 ? 2.4 : 1.8}"><title>${this.escapeHtml(p.label)}: ${cfg.isCurrency ? '$' + p.val.toFixed(2) : p.val}</title></circle>`;
     }).join('');
 
     host.innerHTML = `
-      <svg viewBox="0 0 ${w} ${h}" width="100%" height="165" style="display:block; overflow:visible;" role="img" aria-label="Admin ${series} analytics chart">
+      <svg viewBox="0 0 ${w} ${h}" width="100%" height="165" style="display:block; overflow:visible;" role="img" aria-label="Admin ${series} live analytics chart">
         <defs>
           <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stop-color="${cfg.fillTop}"></stop>
@@ -6488,13 +6574,11 @@ const App = {
           </linearGradient>
         </defs>
         ${gridLines}
-        <path d="${subAreaPath}" fill="${cfg.stroke}" fill-opacity="0.08"></path>
-        <path d="${subLinePath}" fill="none" stroke="${cfg.stroke}" stroke-opacity="0.35" stroke-width="1.6" stroke-linecap="round"></path>
-        <path d="${areaPath}" fill="url(#${gradId})"></path>
-        <path d="${linePath}" fill="none" stroke="${cfg.stroke}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path>
-        <line x1="${focusPt.x}" y1="${focusPt.y}" x2="${focusPt.x}" y2="${h - padB}" stroke="#93C5FD" stroke-width="1.2" stroke-dasharray="3 3"></line>
+        ${hasActivity ? `<path d="${areaPath}" fill="url(#${gradId})"></path>` : ''}
+        <path d="${linePath}" fill="none" stroke="${hasActivity ? cfg.stroke : '#CBD5E1'}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+        ${valueLabels}
         ${dots}
-        <circle cx="${lastPt.x}" cy="${lastPt.y}" r="8" fill="${cfg.stroke}" fill-opacity="0.14"></circle>
+        ${hasActivity ? `<circle cx="${lastPt.x}" cy="${lastPt.y}" r="8" fill="${cfg.stroke}" fill-opacity="0.14"></circle>` : ''}
         ${xLabels}
       </svg>
     `;
@@ -6570,10 +6654,7 @@ const App = {
 
     if (tab === 'overview') {
       this.renderAdminOverview();
-      if (!Array.isArray(this.state.adminUsers) || !this.state.adminUsers.length) {
-        this.loadAdminUsers();
-      }
-      this.loadAdminSupport({ silent: true }).catch(() => {});
+      this.loadAdminData().catch(() => {});
     }
     if (tab === 'analytics') {
       this.loadAdminAnalytics();
@@ -15269,16 +15350,28 @@ STORAGE_BUCKET_MARKETING=marketing-assets
         if (!document.hidden && this.state.user) {
           this.sendUserHeartbeat(false, this.state.currentView || 'home');
           if (this.state.currentView === 'admin' && this.isStaffOrAdmin(this.state.user)) {
-            this.refreshAdminBadges();
+            if (this.state.adminTab === 'overview') {
+              this.loadAdminData().catch(() => {});
+            } else {
+              this.refreshAdminBadges();
+            }
             if (this.state.adminTab === 'analytics') {
               this.loadAdminAnalytics({ silent: true });
+            } else if (this.state.adminTab === 'deposits') {
+              this.loadAdminDeposits();
+            } else if (this.state.adminTab === 'withdrawals') {
+              this.loadAdminWithdrawals();
             }
           }
         }
       });
       window.addEventListener('focus', () => {
         if (this.state.user && this.state.currentView === 'admin' && this.isStaffOrAdmin(this.state.user)) {
-          this.refreshAdminBadges();
+          if (this.state.adminTab === 'overview') {
+            this.loadAdminData().catch(() => {});
+          } else {
+            this.refreshAdminBadges();
+          }
         }
       });
       const sendOfflineBeacon = () => {

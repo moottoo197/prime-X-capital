@@ -78,13 +78,16 @@ if ($currentUser !== null) {
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <title>403 Forbidden · PRIME X CAPITAL</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   <style>
     *{box-sizing:border-box}
-    body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:#F7F8FA;color:#111827;font-family:Inter,system-ui,-apple-system,sans-serif}
-    .panel{width:min(100%,420px);background:#FFFFFF;border:1px solid #EEF1F6;border-radius:20px;padding:30px 26px;box-shadow:0 20px 45px rgba(15,23,42,.08);text-align:center}
+    body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:#F5F7FB;color:#0F172A;font-family:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif}
+    .panel{width:min(100%,420px);background:#FFFFFF;border:1px solid #E2E8F0;border-radius:18px;padding:30px 26px;box-shadow:0 18px 42px rgba(15,23,42,.06);text-align:center}
     h1{margin:0 0 8px;font-size:20px;font-weight:800;color:#DC2626}
-    p{margin:0 0 20px;font-size:13.5px;color:#6B7280;line-height:1.55}
-    .btn{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 20px;border-radius:12px;background:#0052FF;color:#FFFFFF;font-size:13.5px;font-weight:700;text-decoration:none}
+    p{margin:0 0 20px;font-size:13.5px;color:#475569;line-height:1.55}
+    .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:10px;background:#2563EB;color:#FFFFFF;font-size:13.5px;font-weight:700;text-decoration:none}
   </style>
 </head>
 <body>
@@ -223,27 +226,30 @@ if ($currentUser === null) {
   <meta name="robots" content="noindex,nofollow">
   <title>Platform Console · Administrator Sign In · PRIME X CAPITAL</title>
   <link rel="icon" type="image/webp" href="/assets/aistudio/primex-mark_326fd678.webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   <style>
     *{box-sizing:border-box}
-    body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at top left, rgba(0,82,255,.08), transparent 45%), #F7F8FA;color:#111827;font-family:Inter,system-ui,-apple-system,sans-serif}
-    .panel{width:min(100%,440px);background:#FFFFFF;border:1px solid #EEF1F6;border-radius:22px;padding:30px 26px;box-shadow:0 22px 48px rgba(15,23,42,.08)}
-    .brand{display:flex;align-items:center;gap:12px;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid #EEF1F6}
-    .brand img{width:42px;height:42px;border-radius:12px;object-fit:contain;background:#FFFFFF;border:1px solid #EEF1F6;padding:4px}
-    .brand-title{font-size:16px;font-weight:800;color:#111827;letter-spacing:-.01em}
-    .brand-sub{font-size:11px;font-weight:700;color:#0052FF;letter-spacing:.06em;text-transform:uppercase;margin-top:2px}
+    body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at top left, rgba(37,99,235,.08), transparent 46%), #F5F7FB;color:#0F172A;font-family:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif}
+    .panel{width:min(100%,440px);background:#FFFFFF;border:1px solid #E2E8F0;border-radius:20px;padding:30px 26px;box-shadow:0 22px 48px rgba(15,23,42,.07)}
+    .brand{display:flex;align-items:center;gap:12px;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid #E2E8F0}
+    .brand img{width:40px;height:40px;border-radius:10px;object-fit:contain;background:#FFFFFF;border:1px solid #E2E8F0;padding:3px}
+    .brand-title{font-size:15.5px;font-weight:800;color:#0F172A;letter-spacing:-.01em}
+    .brand-sub{font-size:11px;font-weight:700;color:#2563EB;letter-spacing:.06em;text-transform:uppercase;margin-top:2px}
     h1{margin:0 0 6px;font-size:21px;font-weight:800;letter-spacing:-.01em}
-    .desc{margin:0 0 20px;font-size:13.5px;color:#6B7280;line-height:1.55}
+    .desc{margin:0 0 20px;font-size:13.5px;color:#475569;line-height:1.55}
     .err{margin-bottom:16px;padding:11px 14px;border-radius:12px;background:#FEF2F2;border:1px solid #FECACA;color:#B91C1C;font-size:13px;font-weight:600}
-    label{display:block;font-size:12.5px;font-weight:700;color:#374151;margin-bottom:6px}
+    label{display:block;font-size:12.5px;font-weight:700;color:#334155;margin-bottom:6px}
     .pw-wrap{position:relative;margin-bottom:16px}
-    input[type=email],.pw-wrap input{width:100%;height:46px;padding:0 14px;border:1px solid #D1D5DB;border-radius:12px;font-size:14px;color:#111827;background:#F8FAFC;outline:none;transition:border-color .15s, box-shadow .15s, background .15s}
+    input[type=email],.pw-wrap input{width:100%;height:46px;padding:0 14px;border:1px solid #CBD5E1;border-radius:12px;font-size:14px;color:#0F172A;background:#F8FAFC;outline:none;font-family:inherit;transition:border-color .15s, box-shadow .15s, background .15s}
     input[type=email]{margin-bottom:14px}
     .pw-wrap input{padding-right:46px}
-    input:focus{border-color:#0052FF;background:#FFFFFF;box-shadow:0 0 0 3px rgba(0,82,255,.12)}
-    .eye-btn{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;border-radius:8px;background:transparent;color:#6B7280;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
-    .eye-btn:hover{background:#EEF1F6;color:#111827}
-    .submit-btn{width:100%;height:48px;border:0;border-radius:12px;background:linear-gradient(135deg,#0052FF,#1D6FFF);color:#FFFFFF;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 8px 20px rgba(0,82,255,.22)}
-    .submit-btn:hover{background:linear-gradient(135deg,#0044D6,#0052FF)}
+    input:focus{border-color:#2563EB;background:#FFFFFF;box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+    .eye-btn{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;border-radius:8px;background:transparent;color:#64748B;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+    .eye-btn:hover{background:#E2E8F0;color:#0F172A}
+    .submit-btn{width:100%;height:48px;border:0;border-radius:12px;background:#2563EB;color:#FFFFFF;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;transition:background .15s}
+    .submit-btn:hover{background:#1D4ED8}
   </style>
 </head>
 <body>
@@ -256,7 +262,7 @@ if ($currentUser === null) {
       </div>
     </div>
     <h1>Administrator Sign In</h1>
-    <p class="desc">Protected system console for feature flags and Hostinger SMTP email settings. Standard users are blocked.</p>
+    <p class="desc">Protected system operations console for feature controls, Hostinger SMTP relay, telemetry, and database purge tools.</p>
     <?php if ($authError !== ''): ?>
       <div class="err"><?= primex_console_h($authError) ?></div>
     <?php endif; ?>
@@ -609,6 +615,37 @@ $userQuery = trim((string)($_POST['user_q'] ?? $_GET['user_q'] ?? ''));
 $dataBrowser = primex_console_load_data_browser($supabase, $dataTab, $inspectUserId, $userQuery);
 $dbCounts = $dataBrowser['counts'] ?? [];
 $inspectedUser = $dataBrowser['inspected'] ?? null;
+
+// Real visualization figures derived strictly from $smtpTotals, $smtpByPurpose, and $dbCounts
+$sentTotal = (int)($smtpTotals['sent'] ?? 0);
+$failedTotal = (int)($smtpTotals['failed'] ?? 0);
+$attemptedTotal = (int)($smtpTotals['attempted'] ?? ($sentTotal + $failedTotal));
+$deliveryRatePct = $attemptedTotal > 0 ? round(($sentTotal / $attemptedTotal) * 100, 1) : 100.0;
+$gaugeCircumference = 251.33; // 2 * pi * 40
+$gaugeOffset = round($gaugeCircumference * (1 - ($deliveryRatePct / 100)), 2);
+
+$maxPurposeVol = 1;
+foreach ($smtpByPurpose as $pRow) {
+    $v = (int)($pRow['sent'] ?? 0) + (int)($pRow['failed'] ?? 0);
+    if ($v > $maxPurposeVol) $maxPurposeVol = $v;
+}
+
+$storeFootprint = [
+    ['label' => 'Users', 'count' => (int)($dbCounts['total_users'] ?? 0), 'color' => '#2563EB'],
+    ['label' => 'Deposits', 'count' => (int)($dbCounts['deposits'] ?? 0), 'color' => '#059669'],
+    ['label' => 'Withdrawals', 'count' => (int)($dbCounts['withdrawals'] ?? 0), 'color' => '#D97706'],
+    ['label' => 'KYC', 'count' => (int)($dbCounts['kyc'] ?? 0), 'color' => '#4F46E5'],
+    ['label' => 'Signals', 'count' => (int)($dbCounts['signals'] ?? 0), 'color' => '#0891B2'],
+    ['label' => 'Support', 'count' => (int)($dbCounts['support_tickets'] ?? 0), 'color' => '#7C3AED'],
+    ['label' => 'Ledger', 'count' => (int)($dbCounts['ledger_entries'] ?? 0), 'color' => '#334155'],
+    ['label' => 'Notifs', 'count' => (int)($dbCounts['notifications'] ?? 0), 'color' => '#64748B'],
+];
+$maxStoreCount = 1;
+$totalStoreRecords = 0;
+foreach ($storeFootprint as $sf) {
+    $totalStoreRecords += $sf['count'];
+    if ($sf['count'] > $maxStoreCount) $maxStoreCount = $sf['count'];
+}
 ?>
 <!doctype html>
 <html lang="en">
@@ -618,380 +655,363 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
   <meta name="robots" content="noindex,nofollow">
   <title>Platform Control Console · PRIME X CAPITAL</title>
   <link rel="icon" type="image/webp" href="/assets/aistudio/primex-mark_326fd678.webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root{
-      --bg:#F7F8FA;
+      --bg:#F5F7FB;
       --card:#FFFFFF;
       --surface:#F8FAFC;
-      --border:#EEF1F6;
-      --border-strong:#D8DEE9;
-      --text:#111827;
-      --text-sec:#4B5563;
-      --muted:#6B7280;
-      --blue:#0052FF;
-      --blue-hover:#0044D6;
-      --blue-soft:#EFF4FF;
-      --green:#00B87C;
-      --green-soft:#ECFDF5;
-      --red:#F6465D;
+      --border:#E2E8F0;
+      --border-strong:#CBD5E1;
+      --text:#0F172A;
+      --text-sec:#334155;
+      --muted:#64748B;
+      --accent:#2563EB;
+      --accent-hover:#1D4ED8;
+      --accent-soft:#EFF6FF;
+      --emerald:#059669;
+      --emerald-soft:#ECFDF5;
+      --red:#DC2626;
       --red-soft:#FEF2F2;
       --amber:#D97706;
       --amber-soft:#FFFBEB;
-      --shadow-sm:0 2px 8px rgba(15,23,42,.04);
-      --shadow-md:0 12px 32px rgba(15,23,42,.06);
+      --radius:16px;
     }
     *{box-sizing:border-box}
-    body{
-      margin:0;
-      background:var(--bg);
-      color:var(--text);
-      font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
-      line-height:1.5;
-      -webkit-font-smoothing:antialiased;
+    html,body{
+      margin:0;padding:0;max-width:100%;overflow-x:hidden;
+      background:var(--bg);color:var(--text);
+      font-family:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif;
+      line-height:1.48;-webkit-font-smoothing:antialiased;
     }
+    .mono,.num-cell{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums}
+
+    /* Compact Sticky Topbar (<= 15% mobile height) */
     .topbar{
-      position:sticky;
-      top:0;
-      z-index:30;
-      background:rgba(255,255,255,.94);
-      backdrop-filter:blur(12px);
+      position:sticky;top:0;z-index:40;
+      background:rgba(255,255,255,.94);backdrop-filter:blur(12px);
       border-bottom:1px solid var(--border);
     }
     .topbar-inner{
-      max-width:1160px;
-      margin:0 auto;
-      padding:12px 18px;
-      display:flex;
-      align-items:center;
-      justify-content:space-between;
-      gap:14px;
-      flex-wrap:wrap;
+      max-width:1280px;margin:0 auto;padding:10px 18px;
+      display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
     }
-    .brand{display:flex;align-items:center;gap:12px;min-width:0}
+    .brand{display:flex;align-items:center;gap:11px;min-width:0}
     .brand-logo{
-      width:38px;height:38px;border-radius:11px;object-fit:contain;
-      border:1px solid var(--border);padding:3px;background:#FFF;
-      box-shadow:var(--shadow-sm);
+      width:36px;height:36px;border-radius:10px;object-fit:contain;
+      border:1px solid var(--border);padding:3px;background:#FFF;flex-shrink:0;
     }
     .brand h1{margin:0;font-size:15.5px;font-weight:800;letter-spacing:-.01em;color:var(--text)}
-    .brand span{display:block;font-size:11px;font-weight:700;color:var(--blue);letter-spacing:.05em;text-transform:uppercase}
+    .brand-meta{font-size:11.5px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:460px}
     .top-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-    .admin-chip{
-      display:inline-flex;align-items:center;gap:6px;
-      padding:6px 12px;border-radius:999px;
-      background:var(--surface);border:1px solid var(--border);
-      font-size:12px;font-weight:600;color:var(--text-sec);
-    }
-    .dot{width:7px;height:7px;border-radius:50%;background:var(--green)}
+
     .btn{
-      display:inline-flex;align-items:center;justify-content:center;gap:7px;
-      min-height:40px;padding:8px 15px;border-radius:11px;
-      font-size:13px;font-weight:700;text-decoration:none;cursor:pointer;
-      border:1px solid var(--border-strong);background:#FFF;color:var(--text);
-      transition:all .15s ease;
+      display:inline-flex;align-items:center;justify-content:center;gap:6px;
+      min-height:40px;padding:0 14px;border-radius:10px;
+      font-size:13px;font-weight:700;font-family:inherit;text-decoration:none;cursor:pointer;
+      border:1px solid var(--border-strong);background:#FFFFFF;color:var(--text);
+      transition:background .15s, border-color .15s, transform .12s;
     }
-    .btn:hover{background:var(--surface);border-color:#CBD5E1}
-    .btn-primary{
-      background:linear-gradient(135deg,#0052FF,#1D6FFF);
-      border-color:var(--blue);color:#FFF;
-      box-shadow:0 6px 16px rgba(0,82,255,.20);
-    }
-    .btn-primary:hover{background:linear-gradient(135deg,#0044D6,#0052FF);border-color:var(--blue-hover)}
-    .btn-soft{background:var(--blue-soft);border-color:rgba(0,82,255,.18);color:var(--blue)}
-    .btn-soft:hover{background:#E0EAFF}
+    .btn:hover{background:var(--surface);border-color:#94A3B8}
+    .btn:active{transform:translateY(1px)}
+    .btn-primary{background:var(--accent);border-color:var(--accent);color:#FFFFFF}
+    .btn-primary:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+    .btn-soft{background:var(--accent-soft);border-color:#BFDBFE;color:var(--accent)}
+    .btn-soft:hover{background:#DBEAFE}
+    .btn-danger{background:var(--red);border-color:var(--red);color:#FFFFFF}
+    .btn-danger:hover{background:#B91C1C;border-color:#B91C1C}
+    .btn-danger-outline{background:#FFF5F5;border-color:#FECACA;color:#B91C1C}
+    .btn-danger-outline:hover{background:#FEE2E2;border-color:#FCA5A5}
+    .btn-sm{min-height:36px;padding:0 12px;font-size:12.5px}
+    .btn-xs{min-height:34px;padding:0 10px;border-radius:8px;font-size:11.5px;font-weight:700}
 
-    .wrap{max-width:1160px;margin:0 auto;padding:22px 18px 48px}
+    .wrap{max-width:1280px;margin:0 auto;padding:20px 18px 52px}
 
-    .status-strip{
-      display:grid;
-      grid-template-columns:repeat(3,minmax(0,1fr));
-      gap:14px;
-      margin-bottom:20px;
+    /* Section Header & Status Tags */
+    .sec-head{
+      display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;
+      margin:28px 0 14px;
     }
-    @media (max-width:860px){.status-strip{grid-template-columns:1fr}}
-    .stat-card{
-      background:var(--card);
-      border:1px solid var(--border);
-      border-radius:16px;
-      padding:16px 18px;
-      box-shadow:var(--shadow-sm);
-      display:flex;
-      align-items:flex-start;
-      justify-content:space-between;
-      gap:12px;
-    }
-    .stat-k{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
-    .stat-v{font-size:16px;font-weight:800;color:var(--text);margin-top:4px}
-    .stat-sub{font-size:12px;color:var(--muted);margin-top:3px;word-break:break-word}
+    .sec-head h2{margin:0 0 3px;font-size:18px;font-weight:800;letter-spacing:-.015em;color:var(--text)}
+    .sec-head p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.45}
+
+    .status-dot{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:800;letter-spacing:.02em;white-space:nowrap}
+    .status-dot i{width:7px;height:7px;border-radius:50%;display:inline-block}
+    .st-ok{color:var(--emerald)} .st-ok i{background:var(--emerald)}
+    .st-err{color:var(--red)} .st-err i{background:var(--red)}
+    .st-warn{color:var(--amber)} .st-warn i{background:var(--amber)}
+    .st-blue{color:var(--accent)} .st-blue i{background:var(--accent)}
 
     .alert{
-      padding:13px 16px;border-radius:13px;margin-bottom:18px;
+      padding:13px 16px;border-radius:12px;margin-bottom:18px;
       font-size:13.5px;font-weight:600;border:1px solid transparent;
       display:flex;align-items:center;gap:10px;
     }
-    .alert-ok{background:var(--green-soft);border-color:rgba(0,184,124,.28);color:#065F46}
-    .alert-err{background:var(--red-soft);border-color:rgba(246,70,93,.28);color:#991B1B}
+    .alert-ok{background:var(--emerald-soft);border-color:#A7F3D0;color:#065F46}
+    .alert-err{background:var(--red-soft);border-color:#FECACA;color:#991B1B}
 
-    .grid{
-      display:grid;
-      grid-template-columns:minmax(0,.9fr) minmax(0,1.25fr);
-      gap:18px;
-      align-items:start;
+    /* Overview Cards */
+    .status-strip{
+      display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:18px;
     }
-    @media (max-width:960px){.grid{grid-template-columns:1fr}}
+    .stat-card{
+      background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+      padding:16px 18px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;
+      animation:fadeSlideUp .36s cubic-bezier(.16,1,.3,1) both;
+    }
+    .stat-k{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+    .stat-v{font-size:16px;font-weight:800;color:var(--text);margin-top:5px}
+    .stat-sub{font-size:12px;color:var(--muted);margin-top:3px;word-break:break-word}
+
+    /* Main Configuration Grid */
+    .config-grid{
+      display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.25fr);gap:18px;align-items:start;
+    }
     .card{
-      background:var(--card);
-      border:1px solid var(--border);
-      border-radius:20px;
-      padding:22px;
-      box-shadow:var(--shadow-md);
+      background:var(--card);border:1px solid var(--border);border-radius:18px;padding:20px;
+      animation:fadeSlideUp .4s cubic-bezier(.16,1,.3,1) both;
     }
     .card-head{
-      display:flex;
-      align-items:flex-start;
-      justify-content:space-between;
-      gap:12px;
-      flex-wrap:wrap;
-      padding-bottom:16px;
-      margin-bottom:18px;
-      border-bottom:1px solid var(--border);
+      display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;
+      padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid var(--border);
     }
-    .card h2{margin:0 0 3px;font-size:16.5px;font-weight:800;letter-spacing:-.01em}
+    .card h3{margin:0 0 3px;font-size:16px;font-weight:800;letter-spacing:-.01em;color:var(--text)}
     .card-sub{margin:0;font-size:12.5px;color:var(--muted);line-height:1.45}
 
-    .pill{
-      display:inline-flex;align-items:center;gap:5px;
-      padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap;
-    }
-    .pill-on{background:var(--green-soft);color:#047857;border:1px solid rgba(0,184,124,.3)}
-    .pill-off{background:var(--red-soft);color:#B91C1C;border:1px solid rgba(246,70,93,.3)}
-    .pill-blue{background:var(--blue-soft);color:var(--blue);border:1px solid rgba(0,82,255,.22)}
-
+    /* Toggle Rows */
     .toggle-row{
       display:flex;align-items:center;justify-content:space-between;gap:14px;
-      padding:15px 16px;background:var(--surface);border:1px solid var(--border);
-      border-radius:14px;margin-bottom:12px;cursor:pointer;transition:border-color .15s ease;
+      padding:14px 15px;background:var(--surface);border:1px solid var(--border);
+      border-radius:12px;margin-bottom:12px;cursor:pointer;transition:border-color .15s;
     }
-    .toggle-row:hover{border-color:#CBD5E1}
+    .toggle-row:hover{border-color:#94A3B8}
     .toggle-title{font-size:13.5px;font-weight:700;color:var(--text)}
     .toggle-desc{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.45}
     .switch{position:relative;display:inline-flex;width:48px;height:26px;flex-shrink:0}
     .switch input{opacity:0;width:0;height:0;position:absolute}
-    .track{position:absolute;inset:0;background:#CBD5E1;border-radius:999px;transition:background .18s ease}
-    .track::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#FFF;box-shadow:0 1px 3px rgba(15,23,42,.24);transition:transform .18s ease}
-    .switch input:checked + .track{background:var(--blue)}
+    .track{position:absolute;inset:0;background:#CBD5E1;border-radius:999px;transition:background .18s}
+    .track::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#FFF;box-shadow:0 1px 3px rgba(15,23,42,.24);transition:transform .18s}
+    .switch input:checked + .track{background:var(--accent)}
     .switch input:checked + .track::after{transform:translateX(22px)}
 
-    .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-    @media (max-width:560px){.form-grid{grid-template-columns:1fr}}
-    .field{margin-bottom:14px}
-    .field label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:700;color:#374151;margin-bottom:6px}
+    /* Form Controls */
+    .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .field{margin-bottom:13px}
+    .field label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:700;color:var(--text-sec);margin-bottom:5px}
     .field-hint{font-size:11px;font-weight:600;color:var(--muted)}
     .field input,.field select{
-      width:100%;min-height:44px;padding:9px 13px;
-      border:1px solid var(--border-strong);border-radius:12px;
-      font-size:13.5px;color:var(--text);background:var(--surface);outline:none;
-      transition:border-color .15s ease, box-shadow .15s ease, background .15s ease;
+      width:100%;min-height:44px;padding:8px 12px;
+      border:1px solid var(--border-strong);border-radius:11px;
+      font-size:13.5px;font-family:inherit;color:var(--text);background:var(--surface);outline:none;
+      transition:border-color .15s, box-shadow .15s, background .15s;
     }
-    .field input:focus,.field select:focus{
-      border-color:var(--blue);background:#FFF;box-shadow:0 0 0 3px rgba(0,82,255,.12);
-    }
+    .field input:focus,.field select:focus{border-color:var(--accent);background:#FFF;box-shadow:0 0 0 3px rgba(37,99,235,.10)}
     .pw-field-wrap{position:relative}
     .pw-field-wrap input{padding-right:86px}
     .pw-toggle-btn{
       position:absolute;right:6px;top:50%;transform:translateY(-50%);
       height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--border);
       background:#FFFFFF;color:var(--text-sec);font-size:11.5px;font-weight:700;
-      display:inline-flex;align-items:center;gap:5px;cursor:pointer;
-      transition:background .15s ease, color .15s ease, border-color .15s ease;
+      display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-family:inherit;
     }
-    .pw-toggle-btn:hover{background:var(--blue-soft);color:var(--blue);border-color:rgba(0,82,255,.25)}
-
+    .pw-toggle-btn:hover{background:var(--accent-soft);color:var(--accent);border-color:#BFDBFE}
     .preset-bar{
       display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
-      padding:11px 14px;border-radius:12px;background:var(--blue-soft);
-      border:1px solid rgba(0,82,255,.16);margin-bottom:16px;
+      padding:10px 13px;border-radius:11px;background:var(--accent-soft);border:1px solid #DBEAFE;margin-bottom:15px;
     }
-    .preset-label{font-size:12px;font-weight:700;color:#1E3A8A}
+    .preset-label{font-size:12px;font-weight:700;color:#1E40AF}
     .preset-actions{display:flex;gap:8px;flex-wrap:wrap}
     .preset-btn{
-      height:30px;padding:0 10px;border-radius:8px;border:1px solid rgba(0,82,255,.25);
-      background:#FFF;color:var(--blue);font-size:11.5px;font-weight:700;cursor:pointer;
+      min-height:32px;padding:0 11px;border-radius:8px;border:1px solid #BFDBFE;
+      background:#FFF;color:var(--accent);font-size:11.5px;font-weight:700;cursor:pointer;font-family:inherit;
     }
-    .preset-btn:hover{background:var(--blue);color:#FFF}
-
-    .clear-pw-label{
-      display:inline-flex;align-items:center;gap:7px;margin-top:8px;
-      font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;
-    }
+    .preset-btn:hover{background:var(--accent);color:#FFF}
+    .clear-pw-label{display:inline-flex;align-items:center;gap:7px;margin-top:7px;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer}
     .clear-pw-label input{width:auto;min-height:0;accent-color:var(--red)}
-
-    .test-box{
-      margin-top:20px;padding:18px;border-radius:16px;
-      background:var(--surface);border:1px solid var(--border);
-    }
+    .test-box{margin-top:18px;padding:16px;border-radius:14px;background:var(--surface);border:1px solid var(--border)}
     .inline-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
     .inline-row input{
-      flex:1 1 220px;min-height:44px;padding:9px 13px;
-      border:1px solid var(--border-strong);border-radius:12px;
-      font-size:13.5px;background:#FFF;outline:none;
+      flex:1 1 220px;min-height:44px;padding:8px 12px;border:1px solid var(--border-strong);
+      border-radius:11px;font-size:13.5px;font-family:inherit;background:#FFF;outline:none;
     }
-    .inline-row input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,82,255,.12)}
 
-    /* SMTP Analytics Section */
-    .section-divider{margin-top:24px}
-    .analytics-header{
-      display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;
-      margin-bottom:16px;
-    }
-    .analytics-header h2{margin:0 0 3px;font-size:18px;font-weight:800;letter-spacing:-.01em}
-    .analytics-header p{margin:0;font-size:12.5px;color:var(--muted)}
+    /* Filter Bar */
     .filter-bar{
       display:flex;align-items:center;gap:8px;flex-wrap:wrap;
-      background:#FFFFFF;border:1px solid var(--border);border-radius:14px;
-      padding:8px 10px;box-shadow:var(--shadow-sm);
+      background:#FFFFFF;border:1px solid var(--border);border-radius:12px;padding:7px 9px;
     }
-    .filter-bar select{
-      min-height:36px;padding:5px 10px;border-radius:9px;
+    .filter-bar select,.filter-bar input[type=text]{
+      min-height:38px;padding:5px 10px;border-radius:9px;
       border:1px solid var(--border-strong);background:var(--surface);
-      font-size:12.5px;font-weight:600;color:var(--text);outline:none;
+      font-size:12.5px;font-weight:600;font-family:inherit;color:var(--text);outline:none;
     }
-    .filter-bar select:focus{border-color:var(--blue);background:#FFF}
-    .btn-sm{min-height:36px;padding:6px 12px;border-radius:9px;font-size:12.5px}
+    .filter-bar select:focus,.filter-bar input[type=text]:focus{border-color:var(--accent);background:#FFF}
 
-    .kpi-grid{
-      display:grid;
-      grid-template-columns:repeat(4,minmax(0,1fr));
-      gap:14px;
-      margin-bottom:18px;
-    }
-    @media (max-width:960px){.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-    @media (max-width:520px){.kpi-grid{grid-template-columns:1fr}}
+    /* KPI Row & Visual Telemetry Charts */
+    .kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}
     .kpi-card{
-      background:var(--card);border:1px solid var(--border);border-radius:16px;
-      padding:16px 18px;box-shadow:var(--shadow-sm);
+      background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+      padding:16px 18px;animation:fadeSlideUp .38s cubic-bezier(.16,1,.3,1) both;
     }
-    .kpi-num{font-size:26px;font-weight:800;letter-spacing:-.02em;color:var(--text);margin:6px 0 3px;line-height:1.15}
-    .kpi-meta{font-size:11.5px;color:var(--muted);line-height:1.4}
+    .kpi-num{font-size:26px;font-weight:800;letter-spacing:-.025em;color:var(--text);margin:7px 0 4px;line-height:1.1}
+    .kpi-meta{font-size:12px;color:var(--muted);line-height:1.4}
 
-    .analytics-grid{
-      display:grid;
-      grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);
-      gap:18px;
-      margin-bottom:18px;
+    .viz-split{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:16px;margin-bottom:16px}
+    .gauge-wrap{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+    .gauge-ring{position:relative;width:116px;height:116px;flex-shrink:0}
+    .gauge-svg{transform:rotate(-90deg)}
+    .gauge-progress{transition:stroke-dashoffset .85s cubic-bezier(.16,1,.3,1)}
+    .gauge-center{
+      position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+      text-align:center;
     }
-    @media (max-width:980px){.analytics-grid{grid-template-columns:1fr}}
+    .gauge-pct{font-size:20px;font-weight:800;color:var(--text);line-height:1}
+    .gauge-lbl{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;margin-top:3px}
 
+    .purpose-bars{display:flex;flex-direction:column;gap:10px}
+    .pbar-row{display:flex;flex-direction:column;gap:4px}
+    .pbar-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:700;color:var(--text-sec)}
+    .pbar-track{height:8px;border-radius:999px;background:#F1F5F9;overflow:hidden;display:flex}
+    .pbar-sent{background:var(--emerald);height:100%;animation:barGrowX .55s cubic-bezier(.16,1,.3,1) both}
+    .pbar-fail{background:var(--red);height:100%;animation:barGrowX .55s cubic-bezier(.16,1,.3,1) both}
+
+    /* Tables */
+    .analytics-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:16px;margin-bottom:16px}
     .tbl-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
     table.data-tbl{width:100%;border-collapse:collapse;font-size:12.5px}
     table.data-tbl th{
-      text-align:left;padding:9px 10px;border-bottom:1px solid var(--border-strong);
-      font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);
-      white-space:nowrap;
+      text-align:left;padding:10px 10px;border-bottom:1px solid var(--border);
+      font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);
+      background:var(--surface);white-space:nowrap;
     }
-    table.data-tbl td{
-      padding:10px;border-bottom:1px solid var(--border);vertical-align:middle;color:var(--text-sec);
-    }
+    table.data-tbl td{padding:11px 10px;border-bottom:1px solid #F1F5F9;vertical-align:middle;color:var(--text-sec)}
     table.data-tbl tr:last-child td{border-bottom:0}
-    table.data-tbl tr:hover td{background:var(--surface)}
-    .num-cell{font-variant-numeric:tabular-nums;font-weight:700;color:var(--text);white-space:nowrap}
-    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:11.5px}
-    .bar-track{width:68px;height:6px;border-radius:999px;background:#E5E7EB;overflow:hidden;display:inline-block;vertical-align:middle;margin-right:6px}
-    .bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#0052FF,#00B87C)}
-    .empty-state{
-      padding:24px 16px;text-align:center;color:var(--muted);font-size:13px;
-      background:var(--surface);border:1px dashed var(--border-strong);border-radius:14px;
-    }
-    .pill-amber{background:var(--amber-soft);color:#B45309;border:1px solid rgba(217,119,6,.28)}
+    table.data-tbl tr:hover td{background:#FAFBFD}
+    .num-cell{font-weight:700;color:var(--text);white-space:nowrap}
+    .bar-track{width:62px;height:6px;border-radius:999px;background:#E2E8F0;overflow:hidden;display:inline-block;vertical-align:middle;margin-right:6px}
+    .bar-fill{height:100%;border-radius:999px;background:var(--accent)}
+    .empty-state{padding:26px 16px;text-align:center;color:var(--muted);font-size:13px;background:var(--surface);border:1px dashed var(--border-strong);border-radius:12px}
 
     /* Data Control Center */
-    .btn-danger{
-      background:linear-gradient(135deg,#E11D48,#DC2626);
-      border-color:#DC2626;color:#FFFFFF;
-      box-shadow:0 6px 16px rgba(220,38,38,.18);
-    }
-    .btn-danger:hover{background:linear-gradient(135deg,#BE123C,#B91C1C);border-color:#B91C1C}
-    .btn-danger-outline{
-      background:#FFF5F5;border-color:#FECACA;color:#B91C1C;
-    }
-    .btn-danger-outline:hover{background:#FEE2E2;border-color:#FCA5A5;color:#991B1B}
-    .btn-xs{min-height:30px;padding:4px 10px;border-radius:8px;font-size:11.5px;font-weight:700}
-
     .tab-nav{
-      display:flex;align-items:center;gap:8px;flex-wrap:wrap;
-      margin-bottom:18px;padding:6px;background:#FFFFFF;border:1px solid var(--border);
-      border-radius:14px;box-shadow:var(--shadow-sm);
+      display:flex;align-items:center;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;
+      margin-bottom:16px;padding:6px;background:#FFFFFF;border:1px solid var(--border);border-radius:14px;
     }
     .tab-btn{
-      display:inline-flex;align-items:center;gap:6px;
-      padding:8px 14px;border-radius:10px;font-size:12.5px;font-weight:700;
-      color:var(--text-sec);text-decoration:none;border:1px solid transparent;
-      transition:all .15s ease;
+      display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 13px;border-radius:10px;
+      font-size:12.5px;font-weight:700;color:var(--text-sec);text-decoration:none;white-space:nowrap;flex-shrink:0;
+      transition:background .15s, color .15s;
     }
     .tab-btn:hover{background:var(--surface);color:var(--text)}
-    .tab-btn.active{background:var(--blue);color:#FFFFFF;box-shadow:0 4px 12px rgba(0,82,255,.20)}
+    .tab-btn.active{background:var(--accent);color:#FFFFFF}
     .tab-count{
-      display:inline-flex;align-items:center;justify-content:center;
-      min-width:20px;height:20px;padding:0 6px;border-radius:999px;
-      font-size:10.5px;font-weight:800;background:rgba(15,23,42,.08);color:inherit;
+      display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;
+      border-radius:999px;font-size:11px;font-weight:800;background:rgba(15,23,42,.08);color:inherit;
     }
-    .tab-btn.active .tab-count{background:rgba(255,255,255,.22);color:#FFFFFF}
+    .tab-btn.active .tab-count{background:rgba(255,255,255,.22);color:#FFF}
+
+    .footprint-card{
+      background:var(--card);border:1px solid var(--border);border-radius:18px;padding:18px 20px;margin-bottom:16px;
+    }
+    .footprint-bars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:12px}
+    .fp-item{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:11px 12px}
+    .fp-top{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:700;color:var(--text-sec)}
+    .fp-bar-bg{height:6px;border-radius:999px;background:#E2E8F0;overflow:hidden;margin-top:8px}
+    .fp-bar-fill{height:100%;border-radius:999px;animation:barGrowX .55s cubic-bezier(.16,1,.3,1) both}
 
     .danger-hero{
-      background:linear-gradient(135deg,#FFF5F5 0%,#FFFFFF 65%);
-      border:1px solid #FECACA;border-radius:20px;padding:22px;
-      margin-bottom:18px;box-shadow:var(--shadow-md);
+      background:linear-gradient(135deg,#FFF5F5 0%,#FFFFFF 68%);
+      border:1px solid #FECACA;border-radius:18px;padding:20px;margin-bottom:16px;
     }
-    .danger-hero-row{
-      display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap;
-    }
-    .danger-confirm-form{
-      display:flex;align-items:center;gap:10px;flex-wrap:wrap;
-    }
+    .danger-hero-row{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+    .danger-confirm-form{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
     .danger-confirm-form input[type=text]{
-      min-height:42px;padding:8px 13px;border-radius:11px;border:1px solid #FCA5A5;
-      background:#FFFFFF;font-size:13px;font-weight:700;color:#991B1B;width:210px;outline:none;
+      min-height:44px;padding:8px 13px;border-radius:11px;border:1px solid #FCA5A5;
+      background:#FFFFFF;font-size:13px;font-weight:700;color:#991B1B;width:220px;outline:none;font-family:inherit;
     }
-    .danger-confirm-form input[type=text]:focus{border-color:#DC2626;box-shadow:0 0 0 3px rgba(220,38,38,.12)}
+    .danger-confirm-form input[type=text]:focus{border-color:var(--red);box-shadow:0 0 0 3px rgba(220,38,38,.12)}
 
-    .purge-grid{
-      display:grid;
-      grid-template-columns:repeat(4,minmax(0,1fr));
-      gap:14px;
-      margin-bottom:18px;
-    }
-    @media (max-width:1024px){.purge-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-    @media (max-width:560px){.purge-grid{grid-template-columns:1fr}}
+    .purge-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}
     .purge-tile{
-      background:var(--card);border:1px solid var(--border);border-radius:16px;
-      padding:16px;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;justify-content:space-between;gap:12px;
+      background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;
+      display:flex;flex-direction:column;justify-content:space-between;gap:12px;
     }
     .purge-tile h3{margin:0 0 4px;font-size:14px;font-weight:800;color:var(--text)}
     .purge-tile p{margin:0;font-size:12px;color:var(--muted);line-height:1.45}
     .purge-tile-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:10px;border-top:1px solid var(--border)}
-    .purge-count{font-size:20px;font-weight:800;color:var(--text);font-variant-numeric:tabular-nums}
+    .purge-count{font-size:20px;font-weight:800;color:var(--text)}
 
     .inspector-box{
-      background:var(--card);border:1px solid rgba(0,82,255,.24);border-radius:20px;
-      padding:20px;margin-bottom:18px;box-shadow:var(--shadow-md);
+      background:var(--card);border:1px solid #BFDBFE;border-radius:18px;padding:20px;margin-bottom:18px;
     }
     .inspector-head{
       display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;
-      padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--border);
+      padding-bottom:15px;margin-bottom:15px;border-bottom:1px solid var(--border);
     }
-    .sub-panel-grid{
-      display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px;
-    }
-    @media (max-width:960px){.sub-panel-grid{grid-template-columns:1fr}}
-    .sub-panel{
-      background:var(--surface);border:1px solid var(--border);border-radius:15px;padding:15px;
-    }
-    .sub-panel-head{
-      display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
-      margin-bottom:10px;
-    }
+    .sub-panel-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
+    .sub-panel{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px}
+    .sub-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
     .sub-panel-head h4{margin:0;font-size:13.5px;font-weight:800;color:var(--text)}
     .inline-form{display:inline-flex;align-items:center;margin:0}
+
+    .table-search{
+      min-height:36px;padding:0 11px;border:1px solid var(--border-strong);border-radius:9px;
+      font-size:12.5px;font-family:inherit;background:var(--surface);color:var(--text);outline:none;width:220px;
+    }
+    .table-search:focus{border-color:var(--accent);background:#FFF}
+
+    @keyframes fadeSlideUp{
+      from{opacity:0;transform:translateY(8px)}
+      to{opacity:1;transform:translateY(0)}
+    }
+    @keyframes barGrowX{
+      from{width:0}
+    }
+    @media (prefers-reduced-motion:reduce){
+      .stat-card,.card,.kpi-card,.pbar-sent,.pbar-fail,.fp-bar-fill{animation:none!important}
+      .gauge-progress{transition:none!important}
+    }
+
+    @media (max-width:1024px){
+      .config-grid,.analytics-grid,.viz-split,.sub-panel-grid{grid-template-columns:1fr}
+      .kpi-grid,.purge-grid,.footprint-bars{grid-template-columns:repeat(2,minmax(0,1fr))}
+    }
+    @media (max-width:760px){
+      .topbar-inner{padding:10px 14px}
+      .top-actions{width:100%;overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+      .top-actions .btn{flex-shrink:0;min-height:40px}
+      .wrap{padding:14px 12px 40px}
+      .status-strip,.form-grid{grid-template-columns:1fr}
+      .kpi-grid,.purge-grid,.footprint-bars{grid-template-columns:1fr 1fr;gap:10px}
+      .card,.danger-hero,.footprint-card,.inspector-box{padding:15px}
+      .filter-bar{width:100%}
+      .filter-bar select,.filter-bar input[type=text],.filter-bar button,.filter-bar a{width:100%}
+      .danger-confirm-form{width:100%}
+      .danger-confirm-form input[type=text],.danger-confirm-form button{width:100%}
+      .table-search{width:100%}
+
+      /* Responsive Card Table Mode on Mobile */
+      table.data-tbl thead{display:none}
+      table.data-tbl,table.data-tbl tbody,table.data-tbl tr,table.data-tbl td{display:block;width:100%}
+      table.data-tbl tr{
+        padding:12px 10px;border-bottom:1px solid var(--border);
+      }
+      table.data-tbl td{
+        padding:4px 0;border:none;white-space:normal!important;
+        display:flex;align-items:flex-start;justify-content:space-between;gap:10px;text-align:right;
+      }
+      table.data-tbl td::before{
+        content:attr(data-label);
+        font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);
+        text-align:left;flex-shrink:0;
+      }
+      table.data-tbl td:last-child{justify-content:flex-end;padding-top:8px}
+    }
+    @media (max-width:480px){
+      .kpi-grid,.purge-grid,.footprint-bars{grid-template-columns:1fr}
+    }
   </style>
 </head>
 <body>
@@ -999,20 +1019,16 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
     <div class="topbar-inner">
       <div class="brand">
         <img class="brand-logo" src="/assets/aistudio/primex-mark_326fd678.webp" alt="PRIME X CAPITAL">
-        <div>
+        <div style="min-width:0;">
           <h1>Platform Control Console</h1>
-          <span>Admin Only · Unlisted Route (/console)</span>
+          <div class="brand-meta"><?= primex_console_h($currentUser['email'] ?? 'Administrator') ?> &middot; Hidden Operations (/console)</div>
         </div>
       </div>
       <div class="top-actions">
-        <span class="admin-chip">
-          <span class="dot" aria-hidden="true"></span>
-          <span><?= primex_console_h($currentUser['email'] ?? 'Administrator') ?></span>
-        </span>
-        <a class="btn btn-soft" href="#smtp-analytics">SMTP Analytics</a>
+        <a class="btn btn-soft" href="#smtp-analytics">SMTP Telemetry</a>
         <a class="btn btn-soft" href="#data-control">Data Control</a>
         <a class="btn" href="/logs">Logs</a>
-        <a class="btn" href="/?view=admin">Admin Panel</a>
+        <a class="btn btn-primary" href="/?view=admin">Admin Panel</a>
         <a class="btn" href="/">Website</a>
       </div>
     </div>
@@ -1020,16 +1036,10 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
 
   <main class="wrap">
     <?php if ($flashOk !== ''): ?>
-      <div class="alert alert-ok" role="status">
-        <span>&#10003;</span>
-        <span><?= primex_console_h($flashOk) ?></span>
-      </div>
+      <div class="alert alert-ok" role="status"><span>&#10003;</span><span><?= primex_console_h($flashOk) ?></span></div>
     <?php endif; ?>
     <?php if ($flashErr !== ''): ?>
-      <div class="alert alert-err" role="alert">
-        <span>&#9888;</span>
-        <span><?= primex_console_h($flashErr) ?></span>
-      </div>
+      <div class="alert alert-err" role="alert"><span>&#9888;</span><span><?= primex_console_h($flashErr) ?></span></div>
     <?php endif; ?>
 
     <!-- Overview Strip -->
@@ -1040,18 +1050,16 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
           <div class="stat-v"><?= primex_console_h($cfg['SMTP_HOST'] ?: 'Not configured') ?></div>
           <div class="stat-sub">Port <?= primex_console_h($cfg['SMTP_PORT'] ?: '465') ?> &middot; <?= strtoupper(primex_console_h($cfg['SMTP_ENCRYPTION'] ?: 'ssl')) ?></div>
         </div>
-        <span class="pill <?= $hasSmtpPass ? 'pill-on' : 'pill-off' ?>">
-          <?= $hasSmtpPass ? 'Ready' : 'No Password' ?>
-        </span>
+        <span class="status-dot <?= $hasSmtpPass ? 'st-ok' : 'st-err' ?>"><i></i><?= $hasSmtpPass ? 'Ready' : 'No Key' ?></span>
       </div>
 
       <div class="stat-card">
         <div>
-          <div class="stat-k">Environment &amp; Links</div>
+          <div class="stat-k">Environment &amp; Store</div>
           <div class="stat-v"><?= primex_console_h(parse_url($cfg['APP_URL'], PHP_URL_HOST) ?: 'prime-x-capital.com') ?></div>
-          <div class="stat-sub"><?= $envSynced ? 'server/.env SMTP detected' : 'Managed via console / GitHub Secrets' ?></div>
+          <div class="stat-sub"><?= $envSynced ? 'server/.env SMTP synced' : 'Managed via DB settings' ?></div>
         </div>
-        <span class="pill pill-blue"><?= $envSynced ? '.env Synced' : 'DB Store' ?></span>
+        <span class="status-dot st-blue"><i></i><?= $envSynced ? '.env' : 'DB Store' ?></span>
       </div>
 
       <div class="stat-card">
@@ -1060,23 +1068,19 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
           <div class="stat-v">Language: <?= $langOn ? 'ON' : 'OFF' ?></div>
           <div class="stat-sub">Maintenance Mode: <?= $maintOn ? 'ACTIVE' : 'Normal Live' ?></div>
         </div>
-        <span class="pill <?= $langOn ? 'pill-on' : 'pill-off' ?>">
-          <?= $maintOn ? 'Maint' : 'Live' ?>
-        </span>
+        <span class="status-dot <?= $maintOn ? 'st-warn' : 'st-ok' ?>"><i></i><?= $maintOn ? 'Maint' : 'Live' ?></span>
       </div>
     </section>
 
-    <div class="grid">
+    <div class="config-grid">
       <!-- Card 1: Website Feature Toggles -->
       <section class="card">
         <div class="card-head">
           <div>
-            <h2>Website Feature Controls</h2>
+            <h3>Website Feature Controls</h3>
             <p class="card-sub">Toggle global UI modules across both User Dashboard and Admin Panel.</p>
           </div>
-          <span class="pill <?= $langOn ? 'pill-on' : 'pill-off' ?>">
-            Language: <?= $langOn ? 'ON' : 'OFF' ?>
-          </span>
+          <span class="status-dot <?= $langOn ? 'st-ok' : 'st-err' ?>"><i></i>Lang <?= $langOn ? 'ON' : 'OFF' ?></span>
         </div>
 
         <form method="post" action="/console">
@@ -1113,19 +1117,17 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
       <section class="card">
         <div class="card-head">
           <div>
-            <h2>Hostinger SMTP Configuration</h2>
-            <p class="card-sub">Manage outbound transactional email credentials for registration, password resets, and alerts.</p>
+            <h3>Hostinger SMTP Configuration</h3>
+            <p class="card-sub">Manage outbound transactional email credentials for registration, PIN resets, and alerts.</p>
           </div>
-          <span class="pill <?= $hasSmtpPass ? 'pill-on' : 'pill-off' ?>">
-            <?= $hasSmtpPass ? 'Credentials Active' : 'Password Required' ?>
-          </span>
+          <span class="status-dot <?= $hasSmtpPass ? 'st-ok' : 'st-err' ?>"><i></i><?= $hasSmtpPass ? 'Active' : 'Missing Password' ?></span>
         </div>
 
         <div class="preset-bar">
-          <span class="preset-label">Hostinger Quick Presets:</span>
+          <span class="preset-label">Hostinger Quick Presets</span>
           <div class="preset-actions">
-            <button type="button" class="preset-btn" onclick="applySmtpPreset('ssl', 465)">SSL · Port 465 (Recommended)</button>
-            <button type="button" class="preset-btn" onclick="applySmtpPreset('tls', 587)">STARTTLS · Port 587</button>
+            <button type="button" class="preset-btn" onclick="applySmtpPreset('ssl', 465)">SSL &middot; Port 465</button>
+            <button type="button" class="preset-btn" onclick="applySmtpPreset('tls', 587)">STARTTLS &middot; Port 587</button>
           </div>
         </div>
 
@@ -1198,7 +1200,7 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
           <form method="post" action="/console">
             <input type="hidden" name="action" value="send_test_email">
             <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
-            <label for="test-to" style="display:block;font-size:12.5px;font-weight:700;color:#111827;margin-bottom:4px;">Send Delivery Test Email</label>
+            <label for="test-to" style="display:block;font-size:12.5px;font-weight:700;color:var(--text);margin-bottom:4px;">Send Delivery Test Email</label>
             <p style="margin:0 0 10px;font-size:12px;color:var(--muted);">Verifies live Hostinger SMTP authentication and branded template rendering.</p>
             <div class="inline-row">
               <input id="test-to" name="test_to" type="email" required value="<?= primex_console_h($currentUser['email'] ?? '') ?>" placeholder="recipient@domain.com">
@@ -1210,11 +1212,11 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
     </div>
 
     <!-- SMTP Email Analytics & Delivery Telemetry -->
-    <section class="section-divider" id="smtp-analytics" aria-label="SMTP Email Analytics">
-      <div class="analytics-header">
+    <section id="smtp-analytics" aria-label="SMTP Email Analytics">
+      <div class="sec-head">
         <div>
           <h2>SMTP Email Analytics &amp; Delivery Telemetry</h2>
-          <p>Live tracking of total emails delivered, unique users reached, purpose breakdown, live signal dispatches, and failed delivery diagnostics.</p>
+          <p>Live tracking of emails delivered, unique users reached, purpose breakdown, live signal dispatches, and failed delivery diagnostics.</p>
         </div>
         <form class="filter-bar" method="get" action="/console#smtp-analytics">
           <select name="smtp_range" aria-label="Timeframe">
@@ -1244,37 +1246,33 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
         <div class="kpi-card">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
             <span class="stat-k">Emails Sent</span>
-            <span class="pill pill-on">Delivered</span>
+            <span class="status-dot st-ok"><i></i>Delivered</span>
           </div>
-          <div class="kpi-num"><?= number_format((int)($smtpTotals['sent'] ?? 0)) ?></div>
+          <div class="kpi-num"><?= number_format($sentTotal) ?></div>
           <div class="kpi-meta">
             24h: <strong><?= number_format((int)($smtpTotals['sent_24h'] ?? 0)) ?></strong> &middot;
             7d: <strong><?= number_format((int)($smtpTotals['sent_7d'] ?? 0)) ?></strong> &middot;
-            Live Signals: <strong><?= number_format((int)($smtpTotals['live_signal_sent'] ?? 0)) ?></strong>
+            Signals: <strong><?= number_format((int)($smtpTotals['live_signal_sent'] ?? 0)) ?></strong>
           </div>
         </div>
 
         <div class="kpi-card">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
             <span class="stat-k">Unique Users Reached</span>
-            <span class="pill pill-blue">Recipients</span>
+            <span class="status-dot st-blue"><i></i>Recipients</span>
           </div>
           <div class="kpi-num"><?= number_format((int)($smtpTotals['unique_users_sent'] ?? 0)) ?></div>
           <div class="kpi-meta">
-            Total attempted addresses: <strong><?= number_format((int)($smtpTotals['unique_users_total'] ?? 0)) ?></strong>
+            Attempted addresses: <strong><?= number_format((int)($smtpTotals['unique_users_total'] ?? 0)) ?></strong>
           </div>
         </div>
 
         <div class="kpi-card">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
             <span class="stat-k">Failed Emails</span>
-            <span class="pill <?= ((int)($smtpTotals['failed'] ?? 0) > 0) ? 'pill-off' : 'pill-on' ?>">
-              <?= ((int)($smtpTotals['failed'] ?? 0) > 0) ? 'Attention' : 'Healthy' ?>
-            </span>
+            <span class="status-dot <?= $failedTotal > 0 ? 'st-err' : 'st-ok' ?>"><i></i><?= $failedTotal > 0 ? 'Attention' : 'Clean' ?></span>
           </div>
-          <div class="kpi-num" style="color:<?= ((int)($smtpTotals['failed'] ?? 0) > 0) ? 'var(--red)' : 'var(--text)' ?>;">
-            <?= number_format((int)($smtpTotals['failed'] ?? 0)) ?>
-          </div>
+          <div class="kpi-num" style="color:<?= $failedTotal > 0 ? 'var(--red)' : 'var(--text)' ?>;"><?= number_format($failedTotal) ?></div>
           <div class="kpi-meta">
             24h failed: <strong><?= number_format((int)($smtpTotals['failed_24h'] ?? 0)) ?></strong> &middot;
             7d failed: <strong><?= number_format((int)($smtpTotals['failed_7d'] ?? 0)) ?></strong>
@@ -1284,24 +1282,99 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
         <div class="kpi-card">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
             <span class="stat-k">Delivery Rate</span>
-            <span class="pill pill-blue"><?= number_format((int)($smtpTotals['attempted'] ?? 0)) ?> Total</span>
+            <span class="mono" style="font-size:11px;font-weight:700;color:var(--accent);"><?= number_format($attemptedTotal) ?> Total</span>
           </div>
-          <div class="kpi-num"><?= primex_console_h(number_format((float)($smtpTotals['delivery_rate_pct'] ?? 100.0), 1)) ?>%</div>
-          <div class="kpi-meta">
-            Completed vs. failed SMTP/MTA dispatches in selected period
-          </div>
+          <div class="kpi-num"><?= primex_console_h(number_format($deliveryRatePct, 1)) ?>%</div>
+          <div class="kpi-meta">Success ratio across all recorded SMTP dispatches</div>
         </div>
       </div>
 
-      <!-- Purpose Breakdown & Recipients Summary -->
+      <!-- Visual Charts Row: Radial Delivery Gauge + Purpose Volume Stacked Bars -->
+      <div class="viz-split">
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h3>Delivery Success Gauge</h3>
+              <p class="card-sub">Live relay health across selected period</p>
+            </div>
+            <span class="mono" style="font-size:11.5px;font-weight:700;color:var(--muted);"><?= number_format($attemptedTotal) ?> Attempts</span>
+          </div>
+          <div class="gauge-wrap">
+            <div class="gauge-ring">
+              <svg class="gauge-svg" width="116" height="116" viewBox="0 0 100 100" role="img" aria-label="SMTP Delivery Rate <?= number_format($deliveryRatePct, 1) ?> percent">
+                <circle cx="50" cy="50" r="40" fill="none" stroke="#E2E8F0" stroke-width="10" />
+                <circle class="gauge-progress" cx="50" cy="50" r="40" fill="none" stroke="<?= $deliveryRatePct >= 90 ? '#059669' : ($deliveryRatePct >= 70 ? '#D97706' : '#DC2626') ?>" stroke-width="10" stroke-linecap="round" stroke-dasharray="<?= $gaugeCircumference ?>" stroke-dashoffset="<?= $gaugeOffset ?>" />
+              </svg>
+              <div class="gauge-center">
+                <span class="gauge-pct mono"><?= number_format($deliveryRatePct, 1) ?>%</span>
+                <span class="gauge-lbl">Success</span>
+              </div>
+            </div>
+            <div style="flex:1;min-width:160px;display:flex;flex-direction:column;gap:8px;font-size:12.5px;">
+              <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding-bottom:6px;">
+                <span style="color:var(--text-sec);font-weight:600;">Delivered</span>
+                <strong class="mono" style="color:var(--emerald);"><?= number_format($sentTotal) ?></strong>
+              </div>
+              <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding-bottom:6px;">
+                <span style="color:var(--text-sec);font-weight:600;">Failed</span>
+                <strong class="mono" style="color:<?= $failedTotal > 0 ? 'var(--red)' : 'var(--muted)' ?>;"><?= number_format($failedTotal) ?></strong>
+              </div>
+              <div style="display:flex;justify-content:space-between;">
+                <span style="color:var(--text-sec);font-weight:600;">Live Signal Emails</span>
+                <strong class="mono" style="color:var(--accent);"><?= number_format((int)($smtpTotals['live_signal_sent'] ?? 0)) ?></strong>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h3>Dispatch Volume by Purpose</h3>
+              <p class="card-sub">Sent (green) vs. failed (red) email comparison across categories</p>
+            </div>
+            <span class="mono" style="font-size:11.5px;font-weight:700;color:var(--muted);"><?= count($smtpByPurpose) ?> Categories</span>
+          </div>
+          <?php if (empty($smtpByPurpose)): ?>
+            <div class="empty-state">No outbound email events recorded yet for this timeframe.</div>
+          <?php else: ?>
+            <div class="purpose-bars">
+              <?php foreach (array_slice($smtpByPurpose, 0, 6) as $pRow):
+                $pSent = (int)($pRow['sent'] ?? 0);
+                $pFail = (int)($pRow['failed'] ?? 0);
+                $pTot = $pSent + $pFail;
+                $sentW = $maxPurposeVol > 0 ? round(($pSent / $maxPurposeVol) * 100, 1) : 0;
+                $failW = $maxPurposeVol > 0 ? round(($pFail / $maxPurposeVol) * 100, 1) : 0;
+              ?>
+                <div class="pbar-row">
+                  <div class="pbar-head">
+                    <span><?= primex_console_h($pRow['purpose_label'] ?? $pRow['purpose_key']) ?></span>
+                    <span class="mono">
+                      <span style="color:var(--emerald);"><?= number_format($pSent) ?> sent</span>
+                      <?php if ($pFail > 0): ?> &middot; <span style="color:var(--red);"><?= number_format($pFail) ?> fail</span><?php endif; ?>
+                      &middot; <?= number_format((int)($pRow['unique_users'] ?? 0)) ?> users
+                    </span>
+                  </div>
+                  <div class="pbar-track" title="<?= primex_console_h($pTot . ' total') ?>">
+                    <?php if ($sentW > 0): ?><div class="pbar-sent" style="width:<?= $sentW ?>%;"></div><?php endif; ?>
+                    <?php if ($failW > 0): ?><div class="pbar-fail" style="width:<?= $failW ?>%;"></div><?php endif; ?>
+                  </div>
+                </div>
+              <?php endforeach; ?>
+            </div>
+          <?php endif; ?>
+        </section>
+      </div>
+
+      <!-- Purpose Table & Recipients Summary -->
       <div class="analytics-grid">
         <section class="card">
           <div class="card-head">
             <div>
-              <h2>Emails by Purpose</h2>
-              <p class="card-sub">Breakdown across OTPs, Live Signals, Deposits, Withdrawals, KYC, and security alerts.</p>
+              <h3>Emails by Purpose</h3>
+              <p class="card-sub">Click any purpose to filter detailed delivery records.</p>
             </div>
-            <span class="pill pill-blue"><?= count($smtpByPurpose) ?> Categories</span>
+            <span class="mono" style="font-size:11.5px;font-weight:700;color:var(--accent);"><?= count($smtpByPurpose) ?> Rows</span>
           </div>
           <?php if (empty($smtpByPurpose)): ?>
             <div class="empty-state">No outbound email events recorded yet for this timeframe.</div>
@@ -1309,28 +1382,22 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
             <div class="tbl-wrap">
               <table class="data-tbl">
                 <thead>
-                  <tr>
-                    <th>Purpose</th>
-                    <th>Sent</th>
-                    <th>Failed</th>
-                    <th>Users</th>
-                    <th>Rate</th>
-                  </tr>
+                  <tr><th>Purpose</th><th>Sent</th><th>Failed</th><th>Users</th><th>Rate</th></tr>
                 </thead>
                 <tbody>
                   <?php foreach ($smtpByPurpose as $pRow): ?>
                     <?php $ratePct = (float)($pRow['delivery_rate_pct'] ?? 0); ?>
                     <tr>
-                      <td>
+                      <td data-label="Purpose">
                         <a href="/console?smtp_range=<?= urlencode($smtpRange) ?>&amp;smtp_purpose=<?= urlencode((string)$pRow['purpose_key']) ?>#smtp-analytics" style="color:var(--text);font-weight:700;text-decoration:none;">
                           <?= primex_console_h($pRow['purpose_label'] ?? $pRow['purpose_key']) ?>
                         </a>
-                        <div style="font-size:11px;color:var(--muted);">Last: <?= primex_console_h(substr((string)($pRow['last_ts'] ?? ''), 0, 19)) ?> UTC</div>
+                        <div class="mono" style="font-size:11px;color:var(--muted);">Last: <?= primex_console_h(substr((string)($pRow['last_ts'] ?? ''), 0, 19)) ?> UTC</div>
                       </td>
-                      <td class="num-cell" style="color:var(--green);"><?= number_format((int)($pRow['sent'] ?? 0)) ?></td>
-                      <td class="num-cell" style="color:<?= ((int)($pRow['failed'] ?? 0) > 0) ? 'var(--red)' : 'var(--muted)' ?>;"><?= number_format((int)($pRow['failed'] ?? 0)) ?></td>
-                      <td class="num-cell"><?= number_format((int)($pRow['unique_users'] ?? 0)) ?></td>
-                      <td class="num-cell">
+                      <td data-label="Sent" class="num-cell" style="color:var(--emerald);"><?= number_format((int)($pRow['sent'] ?? 0)) ?></td>
+                      <td data-label="Failed" class="num-cell" style="color:<?= ((int)($pRow['failed'] ?? 0) > 0) ? 'var(--red)' : 'var(--muted)' ?>;"><?= number_format((int)($pRow['failed'] ?? 0)) ?></td>
+                      <td data-label="Users" class="num-cell"><?= number_format((int)($pRow['unique_users'] ?? 0)) ?></td>
+                      <td data-label="Rate" class="num-cell">
                         <span class="bar-track"><span class="bar-fill" style="width:<?= max(0, min(100, (int)round($ratePct))) ?>%;"></span></span>
                         <?= primex_console_h(number_format($ratePct, 1)) ?>%
                       </td>
@@ -1345,10 +1412,10 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
         <section class="card">
           <div class="card-head">
             <div>
-              <h2>Recipients Summary</h2>
-              <p class="card-sub">Per-user email volume and purposes dispatched (top 100 recipients).</p>
+              <h3>Recipients Summary</h3>
+              <p class="card-sub">Per-user email volume and purposes dispatched (top 100).</p>
             </div>
-            <span class="pill pill-blue"><?= count($smtpRecipients) ?> Users</span>
+            <span class="mono" style="font-size:11.5px;font-weight:700;color:var(--accent);"><?= count($smtpRecipients) ?> Users</span>
           </div>
           <?php if (empty($smtpRecipients)): ?>
             <div class="empty-state">No recipient delivery records yet for this timeframe.</div>
@@ -1356,23 +1423,18 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
             <div class="tbl-wrap" style="max-height:380px;overflow-y:auto;">
               <table class="data-tbl">
                 <thead>
-                  <tr>
-                    <th>User Email</th>
-                    <th>Sent</th>
-                    <th>Failed</th>
-                    <th>Purposes</th>
-                  </tr>
+                  <tr><th>User Email</th><th>Sent</th><th>Failed</th><th>Purposes</th></tr>
                 </thead>
                 <tbody>
                   <?php foreach ($smtpRecipients as $rRow): ?>
                     <tr>
-                      <td>
+                      <td data-label="User Email">
                         <div style="font-weight:700;color:var(--text);word-break:break-all;"><?= primex_console_h($rRow['email'] ?? '') ?></div>
-                        <div style="font-size:11px;color:var(--muted);"><?= primex_console_h(substr((string)($rRow['last_ts'] ?? ''), 0, 19)) ?> UTC</div>
+                        <div class="mono" style="font-size:11px;color:var(--muted);"><?= primex_console_h(substr((string)($rRow['last_ts'] ?? ''), 0, 19)) ?> UTC</div>
                       </td>
-                      <td class="num-cell" style="color:var(--green);"><?= number_format((int)($rRow['sent'] ?? 0)) ?></td>
-                      <td class="num-cell" style="color:<?= ((int)($rRow['failed'] ?? 0) > 0) ? 'var(--red)' : 'var(--muted)' ?>;"><?= number_format((int)($rRow['failed'] ?? 0)) ?></td>
-                      <td style="font-size:11.5px;color:var(--text-sec);"><?= primex_console_h($rRow['purposes_summary'] ?? '') ?></td>
+                      <td data-label="Sent" class="num-cell" style="color:var(--emerald);"><?= number_format((int)($rRow['sent'] ?? 0)) ?></td>
+                      <td data-label="Failed" class="num-cell" style="color:<?= ((int)($rRow['failed'] ?? 0) > 0) ? 'var(--red)' : 'var(--muted)' ?>;"><?= number_format((int)($rRow['failed'] ?? 0)) ?></td>
+                      <td data-label="Purposes" style="font-size:11.5px;color:var(--text-sec);"><?= primex_console_h($rRow['purposes_summary'] ?? '') ?></td>
                     </tr>
                   <?php endforeach; ?>
                 </tbody>
@@ -1383,15 +1445,13 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
       </div>
 
       <!-- Failed Emails Diagnostics Card -->
-      <section class="card" style="margin-bottom:18px;">
+      <section class="card" style="margin-bottom:16px;">
         <div class="card-head">
           <div>
-            <h2>Failed Email Deliveries</h2>
-            <p class="card-sub">Exact failure stage, SMTP response code, recipient, and purpose for any unsuccessful email dispatch.</p>
+            <h3>Failed Email Deliveries</h3>
+            <p class="card-sub">Exact failure stage, SMTP response code, recipient, and purpose for unsuccessful dispatches.</p>
           </div>
-          <span class="pill <?= count($smtpFailed) > 0 ? 'pill-off' : 'pill-on' ?>">
-            <?= count($smtpFailed) ?> Failed
-          </span>
+          <span class="status-dot <?= count($smtpFailed) > 0 ? 'st-err' : 'st-ok' ?>"><i></i><?= count($smtpFailed) ?> Failed</span>
         </div>
         <?php if (empty($smtpFailed)): ?>
           <div class="empty-state">No failed email deliveries recorded in this filter window.</div>
@@ -1399,26 +1459,19 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
           <div class="tbl-wrap" style="max-height:360px;overflow-y:auto;">
             <table class="data-tbl">
               <thead>
-                <tr>
-                  <th>Time (UTC)</th>
-                  <th>Recipient</th>
-                  <th>Purpose</th>
-                  <th>Stage / Code</th>
-                  <th>Transport</th>
-                  <th>Diagnostic Reason</th>
-                </tr>
+                <tr><th>Time (UTC)</th><th>Recipient</th><th>Purpose</th><th>Stage / Code</th><th>Transport</th><th>Diagnostic Reason</th></tr>
               </thead>
               <tbody>
                 <?php foreach ($smtpFailed as $fRow): ?>
                   <tr>
-                    <td class="mono" style="white-space:nowrap;"><?= primex_console_h(substr((string)($fRow['ts'] ?? ''), 0, 19)) ?></td>
-                    <td style="font-weight:700;color:var(--text);word-break:break-all;"><?= primex_console_h($fRow['recipient_email'] ?? '') ?></td>
-                    <td><span class="pill pill-amber"><?= primex_console_h($fRow['purpose_label'] ?? 'Other') ?></span></td>
-                    <td class="mono" style="white-space:nowrap;color:var(--red);font-weight:700;">
+                    <td data-label="Time (UTC)" class="mono" style="white-space:nowrap;"><?= primex_console_h(substr((string)($fRow['ts'] ?? ''), 0, 19)) ?></td>
+                    <td data-label="Recipient" style="font-weight:700;color:var(--text);word-break:break-all;"><?= primex_console_h($fRow['recipient_email'] ?? '') ?></td>
+                    <td data-label="Purpose" style="font-weight:700;color:var(--amber);"><?= primex_console_h($fRow['purpose_label'] ?? 'Other') ?></td>
+                    <td data-label="Stage / Code" class="mono" style="white-space:nowrap;color:var(--red);font-weight:700;">
                       <?= primex_console_h($fRow['stage'] ?? 'FAILED') ?><?= !empty($fRow['smtp_code']) ? (' · ' . (int)$fRow['smtp_code']) : '' ?>
                     </td>
-                    <td class="mono" style="white-space:nowrap;"><?= primex_console_h($fRow['transport'] ?? 'SMTP') ?></td>
-                    <td style="font-size:12px;color:var(--text-sec);min-width:200px;"><?= primex_console_h($fRow['detail'] ?? 'Delivery failed') ?></td>
+                    <td data-label="Transport" class="mono" style="white-space:nowrap;"><?= primex_console_h($fRow['transport'] ?? 'SMTP') ?></td>
+                    <td data-label="Reason" style="font-size:12px;color:var(--text-sec);"><?= primex_console_h($fRow['detail'] ?? 'Delivery failed') ?></td>
                   </tr>
                 <?php endforeach; ?>
               </tbody>
@@ -1431,45 +1484,39 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
       <section class="card">
         <div class="card-head">
           <div>
-            <h2>Recent Outbound Email Activity</h2>
+            <h3>Recent Outbound Email Activity</h3>
             <p class="card-sub">Latest 100 individual email dispatch records (verification codes are masked automatically).</p>
           </div>
-          <span class="pill pill-blue"><?= count($smtpRecent) ?> Shown</span>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <input type="search" class="table-search" placeholder="Filter email feed..." oninput="filterConsoleTable('smtp-feed-tbl', this.value)">
+            <span class="mono" style="font-size:11.5px;font-weight:700;color:var(--muted);"><?= count($smtpRecent) ?> Shown</span>
+          </div>
         </div>
         <?php if (empty($smtpRecent)): ?>
           <div class="empty-state">No matching outbound email activity found.</div>
         <?php else: ?>
           <div class="tbl-wrap" style="max-height:420px;overflow-y:auto;">
-            <table class="data-tbl">
+            <table class="data-tbl" id="smtp-feed-tbl">
               <thead>
-                <tr>
-                  <th>Time (UTC)</th>
-                  <th>Status</th>
-                  <th>Recipient</th>
-                  <th>Purpose</th>
-                  <th>Subject / Reference</th>
-                  <th>Transport</th>
-                </tr>
+                <tr><th>Time (UTC)</th><th>Status</th><th>Recipient</th><th>Purpose</th><th>Subject / Reference</th><th>Transport</th></tr>
               </thead>
               <tbody>
                 <?php foreach ($smtpRecent as $eRow): ?>
                   <?php $isSent = strtoupper((string)($eRow['status'] ?? '')) === 'SENT'; ?>
                   <tr>
-                    <td class="mono" style="white-space:nowrap;"><?= primex_console_h(substr((string)($eRow['ts'] ?? ''), 0, 19)) ?></td>
-                    <td>
-                      <span class="pill <?= $isSent ? 'pill-on' : 'pill-off' ?>">
-                        <?= $isSent ? 'SENT' : 'FAILED' ?>
-                      </span>
+                    <td data-label="Time (UTC)" class="mono" style="white-space:nowrap;"><?= primex_console_h(substr((string)($eRow['ts'] ?? ''), 0, 19)) ?></td>
+                    <td data-label="Status">
+                      <span class="status-dot <?= $isSent ? 'st-ok' : 'st-err' ?>"><i></i><?= $isSent ? 'SENT' : 'FAILED' ?></span>
                     </td>
-                    <td style="font-weight:600;color:var(--text);word-break:break-all;"><?= primex_console_h($eRow['recipient_email'] ?? '') ?></td>
-                    <td style="white-space:nowrap;font-weight:600;color:var(--text);"><?= primex_console_h($eRow['purpose_label'] ?? '') ?></td>
-                    <td style="font-size:12px;color:var(--text-sec);min-width:210px;">
+                    <td data-label="Recipient" style="font-weight:600;color:var(--text);word-break:break-all;"><?= primex_console_h($eRow['recipient_email'] ?? '') ?></td>
+                    <td data-label="Purpose" style="white-space:nowrap;font-weight:600;color:var(--text);"><?= primex_console_h($eRow['purpose_label'] ?? '') ?></td>
+                    <td data-label="Subject" style="font-size:12px;color:var(--text-sec);">
                       <?= primex_console_h($eRow['subject_summary'] ?? '') ?>
                       <?php if (!empty($eRow['signal_id'])): ?>
-                        <span class="mono" style="color:var(--blue);margin-left:4px;">[<?= primex_console_h($eRow['signal_id']) ?>]</span>
+                        <span class="mono" style="color:var(--accent);margin-left:4px;">[<?= primex_console_h($eRow['signal_id']) ?>]</span>
                       <?php endif; ?>
                     </td>
-                    <td class="mono" style="white-space:nowrap;"><?= primex_console_h($eRow['transport'] ?? 'SMTP') ?></td>
+                    <td data-label="Transport" class="mono" style="white-space:nowrap;"><?= primex_console_h($eRow['transport'] ?? 'SMTP') ?></td>
                   </tr>
                 <?php endforeach; ?>
               </tbody>
@@ -1480,14 +1527,40 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
     </section>
 
     <!-- Admin Panel & User Data Control Center (/console only) -->
-    <section class="section-divider" id="data-control" aria-label="Admin Panel and User Data Control">
-      <div class="analytics-header">
+    <section id="data-control" aria-label="Admin Panel and User Data Control">
+      <div class="sec-head">
         <div>
           <h2>Admin Panel &amp; User Data Control Center</h2>
-          <p>Console-only purge controls to reset the entire admin panel, clear category datasets, wipe all data for a user in one click, or delete individual records one by one.</p>
+          <p>Console-exclusive controls to reset the entire admin panel, clear categories, wipe all data for a single user, or remove individual records.</p>
         </div>
-        <span class="pill pill-off">Console Exclusive &middot; Hidden From Admin UI</span>
+        <span class="status-dot st-err"><i></i>Console Exclusive &middot; Hidden From Admin UI</span>
       </div>
+
+      <!-- Platform Data Footprint Visual Graph -->
+      <section class="footprint-card" aria-label="Live Supabase Record Footprint">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div>
+            <h3 style="margin:0;font-size:14.5px;font-weight:800;">Live Platform Data Footprint</h3>
+            <p style="margin:2px 0 0;font-size:12px;color:var(--muted);">Real record distribution across Supabase operational tables</p>
+          </div>
+          <span class="mono" style="font-size:12px;font-weight:700;color:var(--text);"><?= number_format($totalStoreRecords) ?> Total Rows</span>
+        </div>
+        <div class="footprint-bars">
+          <?php foreach ($storeFootprint as $sf):
+            $wPct = $maxStoreCount > 0 ? round(($sf['count'] / $maxStoreCount) * 100, 1) : 0;
+          ?>
+            <div class="fp-item">
+              <div class="fp-top">
+                <span><?= primex_console_h($sf['label']) ?></span>
+                <span class="mono" style="color:var(--text);"><?= number_format($sf['count']) ?></span>
+              </div>
+              <div class="fp-bar-bg">
+                <div class="fp-bar-fill" style="width:<?= $wPct ?>%;background:<?= primex_console_h($sf['color']) ?>;"></div>
+              </div>
+            </div>
+          <?php endforeach; ?>
+        </div>
+      </section>
 
       <!-- Category Tab Navigation -->
       <nav class="tab-nav" aria-label="Data Control Tabs">
@@ -1510,7 +1583,7 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
           <a class="tab-btn <?= $dataTab === $tKey ? 'active' : '' ?>" href="<?= primex_console_h($tHref) ?>">
             <span><?= $tLabel ?></span>
             <?php if ($tCount !== null): ?>
-              <span class="tab-count"><?= number_format($tCount) ?></span>
+              <span class="tab-count mono"><?= number_format($tCount) ?></span>
             <?php endif; ?>
           </a>
         <?php endforeach; ?>
@@ -1521,10 +1594,10 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
         <div class="danger-hero">
           <div class="danger-hero-row">
             <div style="max-width:600px;">
-              <span class="pill pill-off" style="margin-bottom:8px;">Master Reset</span>
+              <div class="status-dot st-err" style="margin-bottom:6px;"><i></i>Master Reset</div>
               <h3 style="margin:0 0 6px;font-size:17px;font-weight:800;color:#991B1B;">Clear Entire Admin Panel Data</h3>
               <p style="margin:0;font-size:13px;color:#7F1D1D;line-height:1.55;">
-                Permanently removes <strong>all non-admin users, deposits, withdrawals, KYC submissions, trading signals &amp; history, ledger entries, wallet balances, support tickets/messages, referrals, notifications, and audit logs</strong>. Administrator accounts, Hostinger SMTP settings, feature toggles, and deposit wallet addresses are strictly preserved.
+                Permanently removes <strong>all non-admin users, deposits, withdrawals, KYC submissions, trading signals &amp; history, ledger entries, wallet balances, support tickets/messages, referrals, notifications, and audit logs</strong>. Administrator accounts, Hostinger SMTP settings, feature toggles, and deposit wallet addresses remain intact.
               </p>
             </div>
             <form class="danger-confirm-form" method="post" action="/console#data-control" onsubmit="return confirm('CRITICAL: Permanently wipe ALL operational admin panel data and non-admin user accounts? This cannot be undone.');">
@@ -1552,7 +1625,7 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
                 [
                     'cat' => 'all_deposits',
                     'title' => 'All Deposits',
-                    'desc' => 'Removes every deposit request and transaction record across the entire admin panel.',
+                    'desc' => 'Removes every deposit request and linked deposit ledger entry across the entire admin panel.',
                     'count' => (int)($dbCounts['deposits'] ?? 0),
                     'btn' => 'Clear All Deposits',
                     'confirm' => 'Delete ALL deposit records across the platform?',
@@ -1560,7 +1633,7 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
                 [
                     'cat' => 'all_withdrawals',
                     'title' => 'All Withdrawals',
-                    'desc' => 'Removes every withdrawal request, payout log, and status record across all users.',
+                    'desc' => 'Removes every withdrawal request, payout log, and linked ledger reference across all users.',
                     'count' => (int)($dbCounts['withdrawals'] ?? 0),
                     'btn' => 'Clear All Withdrawals',
                     'confirm' => 'Delete ALL withdrawal records across the platform?',
@@ -1614,7 +1687,7 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
                 <p><?= primex_console_h($bc['desc']) ?></p>
               </div>
               <div class="purge-tile-foot">
-                <span class="purge-count"><?= number_format($bc['count']) ?></span>
+                <span class="purge-count mono"><?= number_format($bc['count']) ?></span>
                 <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm(<?= primex_console_h(json_encode($bc['confirm'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) ?>);">
                   <input type="hidden" name="action" value="purge_category">
                   <input type="hidden" name="category" value="<?= primex_console_h($bc['cat']) ?>">
@@ -1647,18 +1720,16 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
           <section class="inspector-box" aria-label="Single User Data Inspector">
             <div class="inspector-head">
               <div>
-                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
-                  <span class="pill pill-blue"><?= primex_console_h($ipProf['role'] ?? 'USER') ?></span>
-                  <span class="pill <?= ($ipProf['kyc_status'] ?? '') === 'APPROVED' ? 'pill-on' : 'pill-amber' ?>">
-                    KYC: <?= primex_console_h($ipProf['kyc_status'] ?? 'NOT_SUBMITTED') ?>
-                  </span>
+                <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:4px;">
+                  <span class="status-dot st-blue"><i></i><?= primex_console_h($ipProf['role'] ?? 'USER') ?></span>
+                  <span class="status-dot <?= ($ipProf['kyc_status'] ?? '') === 'APPROVED' ? 'st-ok' : 'st-warn' ?>"><i></i>KYC: <?= primex_console_h($ipProf['kyc_status'] ?? 'NOT_SUBMITTED') ?></span>
                   <?php if ($ipProtected): ?>
-                    <span class="pill pill-on">Protected Admin Account</span>
+                    <span class="status-dot st-ok"><i></i>Protected Admin</span>
                   <?php endif; ?>
                 </div>
                 <h3 style="margin:0;font-size:17px;font-weight:800;color:var(--text);word-break:break-all;"><?= primex_console_h($ipEmail) ?></h3>
-                <div class="mono" style="color:var(--muted);margin-top:2px;">
-                  UID: <?= primex_console_h($ipId) ?> &middot; Balance: $<?= number_format((float)($ipProf['wallet_total'] ?? 0), 2) ?>
+                <div class="mono" style="font-size:11.5px;color:var(--muted);margin-top:3px;">
+                  UID: <?= primex_console_h($ipId) ?> &middot; Total Balance: $<?= number_format((float)($ipProf['wallet_total'] ?? 0), 2) ?>
                 </div>
               </div>
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -1714,10 +1785,10 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
                       <tbody>
                         <?php foreach ($ipDeposits as $ud): ?>
                           <tr>
-                            <td class="num-cell"><?= number_format((float)($ud['amount'] ?? 0), 2) ?> <?= primex_console_h($ud['asset'] ?? 'USDT') ?></td>
-                            <td><span class="pill pill-blue"><?= primex_console_h($ud['status'] ?? '') ?></span></td>
-                            <td class="mono"><?= primex_console_h(substr((string)($ud['created_at'] ?? ''), 0, 16)) ?></td>
-                            <td>
+                            <td data-label="Amount" class="num-cell"><?= number_format((float)($ud['amount'] ?? 0), 2) ?> <?= primex_console_h($ud['asset'] ?? 'USDT') ?></td>
+                            <td data-label="Status"><span class="status-dot st-blue"><i></i><?= primex_console_h($ud['status'] ?? '') ?></span></td>
+                            <td data-label="Date" class="mono"><?= primex_console_h(substr((string)($ud['created_at'] ?? ''), 0, 16)) ?></td>
+                            <td data-label="Action">
                               <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete this single deposit record?');">
                                 <input type="hidden" name="action" value="delete_single_record">
                                 <input type="hidden" name="record_type" value="deposit">
@@ -1763,10 +1834,10 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
                       <tbody>
                         <?php foreach ($ipWithdrawals as $uw): ?>
                           <tr>
-                            <td class="num-cell"><?= number_format((float)($uw['amount'] ?? 0), 2) ?> <?= primex_console_h($uw['asset'] ?? 'USDT') ?></td>
-                            <td><span class="pill pill-amber"><?= primex_console_h($uw['status'] ?? '') ?></span></td>
-                            <td class="mono"><?= primex_console_h(substr((string)($uw['created_at'] ?? ''), 0, 16)) ?></td>
-                            <td>
+                            <td data-label="Amount" class="num-cell"><?= number_format((float)($uw['amount'] ?? 0), 2) ?> <?= primex_console_h($uw['asset'] ?? 'USDT') ?></td>
+                            <td data-label="Status"><span class="status-dot st-warn"><i></i><?= primex_console_h($uw['status'] ?? '') ?></span></td>
+                            <td data-label="Date" class="mono"><?= primex_console_h(substr((string)($uw['created_at'] ?? ''), 0, 16)) ?></td>
+                            <td data-label="Action">
                               <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete this single withdrawal record?');">
                                 <input type="hidden" name="action" value="delete_single_record">
                                 <input type="hidden" name="record_type" value="withdrawal">
@@ -1812,10 +1883,10 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
                       <tbody>
                         <?php foreach ($ipKyc as $uk): ?>
                           <tr>
-                            <td style="font-weight:700;color:var(--text);"><?= primex_console_h($uk['legal_name'] ?? '') ?></td>
-                            <td><?= primex_console_h($uk['document_type'] ?? '') ?></td>
-                            <td><span class="pill pill-blue"><?= primex_console_h($uk['status'] ?? '') ?></span></td>
-                            <td>
+                            <td data-label="Legal Name" style="font-weight:700;color:var(--text);"><?= primex_console_h($uk['legal_name'] ?? '') ?></td>
+                            <td data-label="Doc Type"><?= primex_console_h($uk['document_type'] ?? '') ?></td>
+                            <td data-label="Status"><span class="status-dot st-blue"><i></i><?= primex_console_h($uk['status'] ?? '') ?></span></td>
+                            <td data-label="Action">
                               <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete this single KYC submission?');">
                                 <input type="hidden" name="action" value="delete_single_record">
                                 <input type="hidden" name="record_type" value="kyc">
@@ -1851,9 +1922,9 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
                   </form>
                 </div>
                 <?php if (!empty($ipWallets)): ?>
-                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                  <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:10px;font-size:12px;font-weight:700;color:var(--accent);">
                     <?php foreach ($ipWallets as $uwRow): ?>
-                      <span class="pill pill-blue"><?= primex_console_h(strtoupper((string)($uwRow['wallet_type'] ?? ''))) ?>: $<?= number_format((float)($uwRow['balance'] ?? 0), 2) ?></span>
+                      <span class="mono"><?= primex_console_h(strtoupper((string)($uwRow['wallet_type'] ?? ''))) ?>: $<?= number_format((float)($uwRow['balance'] ?? 0), 2) ?></span>
                     <?php endforeach; ?>
                   </div>
                 <?php endif; ?>
@@ -1866,10 +1937,10 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
                       <tbody>
                         <?php foreach (array_slice($ipLedger, 0, 50) as $ul): ?>
                           <tr>
-                            <td style="font-weight:700;color:var(--text);"><?= primex_console_h($ul['entry_type'] ?? '') ?></td>
-                            <td class="num-cell"><?= number_format((float)($ul['amount'] ?? 0), 2) ?> <?= primex_console_h($ul['asset'] ?? 'USDT') ?></td>
-                            <td class="mono"><?= primex_console_h(substr((string)($ul['created_at'] ?? ''), 0, 16)) ?></td>
-                            <td>
+                            <td data-label="Type" style="font-weight:700;color:var(--text);"><?= primex_console_h($ul['entry_type'] ?? '') ?></td>
+                            <td data-label="Amount" class="num-cell"><?= number_format((float)($ul['amount'] ?? 0), 2) ?> <?= primex_console_h($ul['asset'] ?? 'USDT') ?></td>
+                            <td data-label="Date" class="mono"><?= primex_console_h(substr((string)($ul['created_at'] ?? ''), 0, 16)) ?></td>
+                            <td data-label="Action">
                               <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete this single ledger entry?');">
                                 <input type="hidden" name="action" value="delete_single_record">
                                 <input type="hidden" name="record_type" value="ledger">
@@ -1915,9 +1986,9 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
                       <tbody>
                         <?php foreach ($ipSupport as $ust): ?>
                           <tr>
-                            <td style="font-weight:700;color:var(--text);"><?= primex_console_h($ust['subject'] ?? 'Support Ticket') ?></td>
-                            <td><span class="pill pill-blue"><?= primex_console_h($ust['status'] ?? '') ?></span></td>
-                            <td>
+                            <td data-label="Subject" style="font-weight:700;color:var(--text);"><?= primex_console_h($ust['subject'] ?? 'Support Ticket') ?></td>
+                            <td data-label="Status"><span class="status-dot st-blue"><i></i><?= primex_console_h($ust['status'] ?? '') ?></span></td>
+                            <td data-label="Action">
                               <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete this single support ticket and all messages?');">
                                 <input type="hidden" name="action" value="delete_single_record">
                                 <input type="hidden" name="record_type" value="support_ticket">
@@ -1966,13 +2037,13 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
         <section class="card">
           <div class="card-head">
             <div>
-              <h2>Users Directory &amp; Single-User Data Wipe</h2>
+              <h3>Users Directory &amp; Single-User Data Wipe</h3>
               <p class="card-sub">Search any user to inspect individual records, wipe all their data in one click, or permanently delete their account.</p>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <form class="filter-bar" method="get" action="/console#data-control" style="padding:5px 8px;">
                 <input type="hidden" name="data_tab" value="users">
-                <input type="text" name="user_q" value="<?= primex_console_h($userQuery) ?>" placeholder="Search email, name, UID..." style="min-height:34px;padding:4px 10px;border-radius:8px;border:1px solid var(--border-strong);font-size:12.5px;outline:none;">
+                <input type="text" name="user_q" value="<?= primex_console_h($userQuery) ?>" placeholder="Search email, name, UID...">
                 <button type="submit" class="btn btn-primary btn-sm">Search</button>
                 <?php if ($userQuery !== ''): ?>
                   <a href="/console?data_tab=users#data-control" class="btn btn-sm">Clear</a>
@@ -1991,17 +2062,10 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
           <?php if (empty($uList)): ?>
             <div class="empty-state">No users found matching your query.</div>
           <?php else: ?>
-            <div class="tbl-wrap" style="max-height:520px;overflow-y:auto;">
+            <div class="tbl-wrap" style="max-height:540px;overflow-y:auto;">
               <table class="data-tbl">
                 <thead>
-                  <tr>
-                    <th>User Email / Name</th>
-                    <th>Role</th>
-                    <th>KYC</th>
-                    <th>Balance</th>
-                    <th>Activity</th>
-                    <th>Actions</th>
-                  </tr>
+                  <tr><th>User Email / Name</th><th>Role</th><th>KYC</th><th>Balance</th><th>Activity</th><th>Actions</th></tr>
                 </thead>
                 <tbody>
                   <?php foreach ($uList as $uRow): ?>
@@ -2011,23 +2075,23 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
                       $uProt = !empty($uRow['is_protected_admin']);
                     ?>
                     <tr>
-                      <td>
+                      <td data-label="User">
                         <div style="font-weight:700;color:var(--text);word-break:break-all;"><?= primex_console_h($uEmail) ?></div>
-                        <div class="mono" style="color:var(--muted);"><?= primex_console_h($uRow['full_name'] ?: $uid) ?></div>
+                        <div class="mono" style="font-size:11px;color:var(--muted);"><?= primex_console_h($uRow['full_name'] ?: $uid) ?></div>
                       </td>
-                      <td>
-                        <span class="pill <?= $uProt ? 'pill-on' : 'pill-blue' ?>"><?= primex_console_h($uRow['role'] ?? 'USER') ?></span>
+                      <td data-label="Role">
+                        <span class="status-dot <?= $uProt ? 'st-ok' : 'st-blue' ?>"><i></i><?= primex_console_h($uRow['role'] ?? 'USER') ?></span>
                       </td>
-                      <td>
-                        <span class="pill <?= ($uRow['kyc_status'] ?? '') === 'APPROVED' ? 'pill-on' : 'pill-amber' ?>"><?= primex_console_h($uRow['kyc_status'] ?? 'NOT_SUBMITTED') ?></span>
+                      <td data-label="KYC">
+                        <span class="status-dot <?= ($uRow['kyc_status'] ?? '') === 'APPROVED' ? 'st-ok' : 'st-warn' ?>"><i></i><?= primex_console_h($uRow['kyc_status'] ?? 'NOT_SUBMITTED') ?></span>
                       </td>
-                      <td class="num-cell">$<?= number_format((float)($uRow['wallet_total'] ?? 0), 2) ?></td>
-                      <td style="font-size:11.5px;white-space:nowrap;">
+                      <td data-label="Balance" class="num-cell">$<?= number_format((float)($uRow['wallet_total'] ?? 0), 2) ?></td>
+                      <td data-label="Activity" style="font-size:11.5px;white-space:nowrap;">
                         Dep: <strong><?= (int)($uRow['deposit_count'] ?? 0) ?></strong> &middot;
                         WD: <strong><?= (int)($uRow['withdrawal_count'] ?? 0) ?></strong> &middot;
                         KYC: <strong><?= (int)($uRow['kyc_count'] ?? 0) ?></strong>
                       </td>
-                      <td style="white-space:nowrap;">
+                      <td data-label="Actions" style="white-space:nowrap;">
                         <a class="btn btn-soft btn-xs" href="/console?data_tab=users&amp;inspect_user=<?= urlencode($uid) ?><?= $userQuery !== '' ? '&amp;user_q=' . urlencode($userQuery) : '' ?>#data-control">Inspect</a>
                         <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm(<?= primex_console_h(json_encode('Clear ALL operational data (deposits, withdrawals, KYC, ledger, support, balances) for ' . $uEmail . '?', JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) ?>);">
                           <input type="hidden" name="action" value="clear_user_data">
@@ -2061,36 +2125,39 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
         <section class="card">
           <div class="card-head">
             <div>
-              <h2>Deposits · One-by-One &amp; Bulk Clear</h2>
+              <h3>Deposits &middot; One-by-One &amp; Bulk Clear</h3>
               <p class="card-sub">Delete any single deposit entry or wipe all deposit records across the platform.</p>
             </div>
-            <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL deposit records across the entire platform?');">
-              <input type="hidden" name="action" value="purge_category">
-              <input type="hidden" name="category" value="all_deposits">
-              <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
-              <input type="hidden" name="data_tab" value="deposits">
-              <button type="submit" class="btn btn-danger btn-sm">Clear All Deposits</button>
-            </form>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <input type="search" class="table-search" placeholder="Filter deposits..." oninput="filterConsoleTable('console-deposits-tbl', this.value)">
+              <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL deposit records across the entire platform?');">
+                <input type="hidden" name="action" value="purge_category">
+                <input type="hidden" name="category" value="all_deposits">
+                <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+                <input type="hidden" name="data_tab" value="deposits">
+                <button type="submit" class="btn btn-danger btn-sm">Clear All Deposits</button>
+              </form>
+            </div>
           </div>
           <?php $dList = $dataBrowser['deposits'] ?? []; ?>
           <?php if (empty($dList)): ?>
             <div class="empty-state">No deposit records currently stored.</div>
           <?php else: ?>
             <div class="tbl-wrap" style="max-height:540px;overflow-y:auto;">
-              <table class="data-tbl">
+              <table class="data-tbl" id="console-deposits-tbl">
                 <thead>
                   <tr><th>User</th><th>Asset / Network</th><th>Amount</th><th>Status</th><th>TX Hash / ID</th><th>Created (UTC)</th><th>Action</th></tr>
                 </thead>
                 <tbody>
                   <?php foreach ($dList as $dRow): ?>
                     <tr>
-                      <td style="font-weight:700;color:var(--text);word-break:break-all;"><?= primex_console_h($dRow['user_email'] ?? '') ?></td>
-                      <td><?= primex_console_h(($dRow['asset'] ?? 'USDT') . ' · ' . ($dRow['network'] ?? '')) ?></td>
-                      <td class="num-cell"><?= number_format((float)($dRow['amount'] ?? 0), 2) ?></td>
-                      <td><span class="pill pill-blue"><?= primex_console_h($dRow['status'] ?? '') ?></span></td>
-                      <td class="mono"><?= primex_console_h(substr((string)($dRow['tx_hash'] ?: $dRow['id'] ?? ''), 0, 26)) ?></td>
-                      <td class="mono" style="white-space:nowrap;"><?= primex_console_h(substr((string)($dRow['created_at'] ?? ''), 0, 19)) ?></td>
-                      <td>
+                      <td data-label="User" style="font-weight:700;color:var(--text);word-break:break-all;"><?= primex_console_h($dRow['user_email'] ?? '') ?></td>
+                      <td data-label="Network"><?= primex_console_h(($dRow['asset'] ?? 'USDT') . ' · ' . ($dRow['network'] ?? '')) ?></td>
+                      <td data-label="Amount" class="num-cell"><?= number_format((float)($dRow['amount'] ?? 0), 2) ?></td>
+                      <td data-label="Status"><span class="status-dot st-blue"><i></i><?= primex_console_h($dRow['status'] ?? '') ?></span></td>
+                      <td data-label="TX / ID" class="mono"><?= primex_console_h(substr((string)($dRow['tx_hash'] ?: $dRow['id'] ?? ''), 0, 26)) ?></td>
+                      <td data-label="Created" class="mono" style="white-space:nowrap;"><?= primex_console_h(substr((string)($dRow['created_at'] ?? ''), 0, 19)) ?></td>
+                      <td data-label="Action">
                         <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete this single deposit record?');">
                           <input type="hidden" name="action" value="delete_single_record">
                           <input type="hidden" name="record_type" value="deposit">
@@ -2113,36 +2180,39 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
         <section class="card">
           <div class="card-head">
             <div>
-              <h2>Withdrawals · One-by-One &amp; Bulk Clear</h2>
+              <h3>Withdrawals &middot; One-by-One &amp; Bulk Clear</h3>
               <p class="card-sub">Delete any single withdrawal entry or clear all withdrawal records across the platform.</p>
             </div>
-            <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL withdrawal records across the entire platform?');">
-              <input type="hidden" name="action" value="purge_category">
-              <input type="hidden" name="category" value="all_withdrawals">
-              <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
-              <input type="hidden" name="data_tab" value="withdrawals">
-              <button type="submit" class="btn btn-danger btn-sm">Clear All Withdrawals</button>
-            </form>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <input type="search" class="table-search" placeholder="Filter withdrawals..." oninput="filterConsoleTable('console-withdrawals-tbl', this.value)">
+              <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL withdrawal records across the entire platform?');">
+                <input type="hidden" name="action" value="purge_category">
+                <input type="hidden" name="category" value="all_withdrawals">
+                <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+                <input type="hidden" name="data_tab" value="withdrawals">
+                <button type="submit" class="btn btn-danger btn-sm">Clear All Withdrawals</button>
+              </form>
+            </div>
           </div>
           <?php $wList = $dataBrowser['withdrawals'] ?? []; ?>
           <?php if (empty($wList)): ?>
             <div class="empty-state">No withdrawal records currently stored.</div>
           <?php else: ?>
             <div class="tbl-wrap" style="max-height:540px;overflow-y:auto;">
-              <table class="data-tbl">
+              <table class="data-tbl" id="console-withdrawals-tbl">
                 <thead>
                   <tr><th>User</th><th>Asset / Network</th><th>Amount</th><th>Status</th><th>Destination</th><th>Created (UTC)</th><th>Action</th></tr>
                 </thead>
                 <tbody>
                   <?php foreach ($wList as $wRow): ?>
                     <tr>
-                      <td style="font-weight:700;color:var(--text);word-break:break-all;"><?= primex_console_h($wRow['user_email'] ?? '') ?></td>
-                      <td><?= primex_console_h(($wRow['asset'] ?? 'USDT') . ' · ' . ($wRow['network'] ?? '')) ?></td>
-                      <td class="num-cell"><?= number_format((float)($wRow['amount'] ?? 0), 2) ?></td>
-                      <td><span class="pill pill-amber"><?= primex_console_h($wRow['status'] ?? '') ?></span></td>
-                      <td class="mono"><?= primex_console_h(substr((string)($wRow['destination_address'] ?? ''), 0, 24)) ?></td>
-                      <td class="mono" style="white-space:nowrap;"><?= primex_console_h(substr((string)($wRow['created_at'] ?? ''), 0, 19)) ?></td>
-                      <td>
+                      <td data-label="User" style="font-weight:700;color:var(--text);word-break:break-all;"><?= primex_console_h($wRow['user_email'] ?? '') ?></td>
+                      <td data-label="Network"><?= primex_console_h(($wRow['asset'] ?? 'USDT') . ' · ' . ($wRow['network'] ?? '')) ?></td>
+                      <td data-label="Amount" class="num-cell"><?= number_format((float)($wRow['amount'] ?? 0), 2) ?></td>
+                      <td data-label="Status"><span class="status-dot st-warn"><i></i><?= primex_console_h($wRow['status'] ?? '') ?></span></td>
+                      <td data-label="Destination" class="mono"><?= primex_console_h(substr((string)($wRow['destination_address'] ?? ''), 0, 24)) ?></td>
+                      <td data-label="Created" class="mono" style="white-space:nowrap;"><?= primex_console_h(substr((string)($wRow['created_at'] ?? ''), 0, 19)) ?></td>
+                      <td data-label="Action">
                         <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete this single withdrawal record?');">
                           <input type="hidden" name="action" value="delete_single_record">
                           <input type="hidden" name="record_type" value="withdrawal">
@@ -2165,35 +2235,38 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
         <section class="card">
           <div class="card-head">
             <div>
-              <h2>KYC Submissions · One-by-One &amp; Bulk Clear</h2>
+              <h3>KYC Submissions &middot; One-by-One &amp; Bulk Clear</h3>
               <p class="card-sub">Delete any single KYC verification record (auto-syncing that user's KYC status) or clear all KYC records.</p>
             </div>
-            <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL KYC submissions and reset non-admin user KYC statuses?');">
-              <input type="hidden" name="action" value="purge_category">
-              <input type="hidden" name="category" value="all_kyc">
-              <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
-              <input type="hidden" name="data_tab" value="kyc">
-              <button type="submit" class="btn btn-danger btn-sm">Clear All KYC</button>
-            </form>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <input type="search" class="table-search" placeholder="Filter KYC records..." oninput="filterConsoleTable('console-kyc-tbl', this.value)">
+              <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL KYC submissions and reset non-admin user KYC statuses?');">
+                <input type="hidden" name="action" value="purge_category">
+                <input type="hidden" name="category" value="all_kyc">
+                <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+                <input type="hidden" name="data_tab" value="kyc">
+                <button type="submit" class="btn btn-danger btn-sm">Clear All KYC</button>
+              </form>
+            </div>
           </div>
           <?php $kList = $dataBrowser['kyc'] ?? []; ?>
           <?php if (empty($kList)): ?>
             <div class="empty-state">No KYC submissions currently stored.</div>
           <?php else: ?>
             <div class="tbl-wrap" style="max-height:540px;overflow-y:auto;">
-              <table class="data-tbl">
+              <table class="data-tbl" id="console-kyc-tbl">
                 <thead>
                   <tr><th>User</th><th>Legal Name</th><th>Country / Doc</th><th>Status</th><th>Created (UTC)</th><th>Action</th></tr>
                 </thead>
                 <tbody>
                   <?php foreach ($kList as $kRow): ?>
                     <tr>
-                      <td style="font-weight:700;color:var(--text);word-break:break-all;"><?= primex_console_h($kRow['user_email'] ?? '') ?></td>
-                      <td><?= primex_console_h($kRow['legal_name'] ?? '') ?></td>
-                      <td><?= primex_console_h(($kRow['country'] ?? '') . ' · ' . ($kRow['document_type'] ?? '')) ?></td>
-                      <td><span class="pill pill-blue"><?= primex_console_h($kRow['status'] ?? '') ?></span></td>
-                      <td class="mono" style="white-space:nowrap;"><?= primex_console_h(substr((string)($kRow['created_at'] ?? ''), 0, 19)) ?></td>
-                      <td>
+                      <td data-label="User" style="font-weight:700;color:var(--text);word-break:break-all;"><?= primex_console_h($kRow['user_email'] ?? '') ?></td>
+                      <td data-label="Legal Name"><?= primex_console_h($kRow['legal_name'] ?? '') ?></td>
+                      <td data-label="Document"><?= primex_console_h(($kRow['country'] ?? '') . ' · ' . ($kRow['document_type'] ?? '')) ?></td>
+                      <td data-label="Status"><span class="status-dot st-blue"><i></i><?= primex_console_h($kRow['status'] ?? '') ?></span></td>
+                      <td data-label="Created" class="mono" style="white-space:nowrap;"><?= primex_console_h(substr((string)($kRow['created_at'] ?? ''), 0, 19)) ?></td>
+                      <td data-label="Action">
                         <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete this single KYC submission?');">
                           <input type="hidden" name="action" value="delete_single_record">
                           <input type="hidden" name="record_type" value="kyc">
@@ -2216,36 +2289,39 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
         <section class="card">
           <div class="card-head">
             <div>
-              <h2>Trading Signals &amp; History · One-by-One &amp; Bulk Clear</h2>
+              <h3>Trading Signals &amp; History &middot; One-by-One &amp; Bulk Clear</h3>
               <p class="card-sub">Delete any single live or archived signal (plus its executions &amp; snapshots) or clear all signals.</p>
             </div>
-            <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL trading signals, archived history, and user signal executions?');">
-              <input type="hidden" name="action" value="purge_category">
-              <input type="hidden" name="category" value="all_signals">
-              <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
-              <input type="hidden" name="data_tab" value="signals">
-              <button type="submit" class="btn btn-danger btn-sm">Clear All Signals</button>
-            </form>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <input type="search" class="table-search" placeholder="Filter signals..." oninput="filterConsoleTable('console-signals-tbl', this.value)">
+              <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL trading signals, archived history, and user signal executions?');">
+                <input type="hidden" name="action" value="purge_category">
+                <input type="hidden" name="category" value="all_signals">
+                <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+                <input type="hidden" name="data_tab" value="signals">
+                <button type="submit" class="btn btn-danger btn-sm">Clear All Signals</button>
+              </form>
+            </div>
           </div>
           <?php $sList = $dataBrowser['signals'] ?? []; ?>
           <?php if (empty($sList)): ?>
             <div class="empty-state">No live or archived signals currently stored.</div>
           <?php else: ?>
             <div class="tbl-wrap" style="max-height:540px;overflow-y:auto;">
-              <table class="data-tbl">
+              <table class="data-tbl" id="console-signals-tbl">
                 <thead>
                   <tr><th>Signal ID</th><th>Symbol / Side</th><th>ROI %</th><th>Status</th><th>Source</th><th>Created (UTC)</th><th>Action</th></tr>
                 </thead>
                 <tbody>
                   <?php foreach ($sList as $sRow): ?>
                     <tr>
-                      <td class="mono"><?= primex_console_h($sRow['id'] ?? '') ?></td>
-                      <td style="font-weight:700;color:var(--text);"><?= primex_console_h(($sRow['symbol'] ?? '') . ' · ' . ($sRow['direction'] ?? '')) ?></td>
-                      <td class="num-cell"><?= number_format((float)($sRow['profit_percentage'] ?? 0), 2) ?>%</td>
-                      <td><span class="pill pill-blue"><?= primex_console_h($sRow['status'] ?? '') ?></span></td>
-                      <td><span class="pill pill-amber"><?= primex_console_h($sRow['_source'] ?? 'LIVE') ?></span></td>
-                      <td class="mono" style="white-space:nowrap;"><?= primex_console_h(substr((string)($sRow['created_at'] ?? ''), 0, 19)) ?></td>
-                      <td>
+                      <td data-label="Signal ID" class="mono"><?= primex_console_h($sRow['id'] ?? '') ?></td>
+                      <td data-label="Pair / Side" style="font-weight:700;color:var(--text);"><?= primex_console_h(($sRow['symbol'] ?? '') . ' · ' . ($sRow['direction'] ?? '')) ?></td>
+                      <td data-label="ROI %" class="num-cell"><?= number_format((float)($sRow['profit_percentage'] ?? 0), 2) ?>%</td>
+                      <td data-label="Status"><span class="status-dot st-blue"><i></i><?= primex_console_h($sRow['status'] ?? '') ?></span></td>
+                      <td data-label="Source"><span class="status-dot st-warn"><i></i><?= primex_console_h($sRow['_source'] ?? 'LIVE') ?></span></td>
+                      <td data-label="Created" class="mono" style="white-space:nowrap;"><?= primex_console_h(substr((string)($sRow['created_at'] ?? ''), 0, 19)) ?></td>
+                      <td data-label="Action">
                         <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete this signal and all associated execution records?');">
                           <input type="hidden" name="action" value="delete_single_record">
                           <input type="hidden" name="record_type" value="signal">
@@ -2268,35 +2344,38 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
         <section class="card">
           <div class="card-head">
             <div>
-              <h2>Support Chats &amp; Tickets · One-by-One &amp; Bulk Clear</h2>
+              <h3>Support Chats &amp; Tickets &middot; One-by-One &amp; Bulk Clear</h3>
               <p class="card-sub">Delete any individual support conversation or clear every support ticket and message.</p>
             </div>
-            <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL support tickets and chat messages across the platform?');">
-              <input type="hidden" name="action" value="purge_category">
-              <input type="hidden" name="category" value="all_support">
-              <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
-              <input type="hidden" name="data_tab" value="support">
-              <button type="submit" class="btn btn-danger btn-sm">Clear All Support</button>
-            </form>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <input type="search" class="table-search" placeholder="Filter tickets..." oninput="filterConsoleTable('console-support-tbl', this.value)">
+              <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL support tickets and chat messages across the platform?');">
+                <input type="hidden" name="action" value="purge_category">
+                <input type="hidden" name="category" value="all_support">
+                <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+                <input type="hidden" name="data_tab" value="support">
+                <button type="submit" class="btn btn-danger btn-sm">Clear All Support</button>
+              </form>
+            </div>
           </div>
           <?php $stList = $dataBrowser['support'] ?? []; ?>
           <?php if (empty($stList)): ?>
             <div class="empty-state">No support tickets currently stored.</div>
           <?php else: ?>
             <div class="tbl-wrap" style="max-height:540px;overflow-y:auto;">
-              <table class="data-tbl">
+              <table class="data-tbl" id="console-support-tbl">
                 <thead>
                   <tr><th>User</th><th>Subject</th><th>Priority</th><th>Status</th><th>Updated (UTC)</th><th>Action</th></tr>
                 </thead>
                 <tbody>
                   <?php foreach ($stList as $stRow): ?>
                     <tr>
-                      <td style="font-weight:700;color:var(--text);word-break:break-all;"><?= primex_console_h($stRow['user_email'] ?? '') ?></td>
-                      <td><?= primex_console_h($stRow['subject'] ?? '') ?></td>
-                      <td><?= primex_console_h($stRow['priority'] ?? 'MEDIUM') ?></td>
-                      <td><span class="pill pill-blue"><?= primex_console_h($stRow['status'] ?? '') ?></span></td>
-                      <td class="mono" style="white-space:nowrap;"><?= primex_console_h(substr((string)($stRow['updated_at'] ?: $stRow['created_at'] ?? ''), 0, 19)) ?></td>
-                      <td>
+                      <td data-label="User" style="font-weight:700;color:var(--text);word-break:break-all;"><?= primex_console_h($stRow['user_email'] ?? '') ?></td>
+                      <td data-label="Subject"><?= primex_console_h($stRow['subject'] ?? '') ?></td>
+                      <td data-label="Priority"><?= primex_console_h($stRow['priority'] ?? 'MEDIUM') ?></td>
+                      <td data-label="Status"><span class="status-dot st-blue"><i></i><?= primex_console_h($stRow['status'] ?? '') ?></span></td>
+                      <td data-label="Updated" class="mono" style="white-space:nowrap;"><?= primex_console_h(substr((string)($stRow['updated_at'] ?: $stRow['created_at'] ?? ''), 0, 19)) ?></td>
+                      <td data-label="Action">
                         <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete this single support ticket and its messages?');">
                           <input type="hidden" name="action" value="delete_single_record">
                           <input type="hidden" name="record_type" value="support_ticket">
@@ -2348,6 +2427,17 @@ $inspectedUser = $dataBrowser['inspected'] ?? null;
       if (!portEl) return;
       if (enc === 'ssl' && (portEl.value === '587' || !portEl.value)) portEl.value = '465';
       if (enc === 'tls' && (portEl.value === '465' || !portEl.value)) portEl.value = '587';
+    }
+
+    function filterConsoleTable(tableId, q) {
+      var tbl = document.getElementById(tableId);
+      if (!tbl) return;
+      var needle = String(q || '').toLowerCase().trim();
+      var rows = tbl.querySelectorAll('tbody tr');
+      for (var i = 0; i < rows.length; i++) {
+        var txt = (rows[i].textContent || '').toLowerCase();
+        rows[i].style.display = (!needle || txt.indexOf(needle) !== -1) ? '' : 'none';
+      }
     }
   </script>
 </body>

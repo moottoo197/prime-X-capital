@@ -6224,8 +6224,8 @@ window.gtranslateSettings = {
               <div class="stat-val-row">
                 <div id="adm-users" class="stat-val">0</div>
               </div>
-              <svg class="av-adm-kpi-spark" viewBox="0 0 120 28" preserveAspectRatio="none" aria-hidden="true">
-                <path d="M0 24 Q 18 22, 32 16 T 64 15 T 94 8 T 120 4" fill="none" stroke="#00B87C" stroke-width="2" stroke-linecap="round"></path>
+              <svg id="adm-spark-users" class="av-adm-kpi-spark" viewBox="0 0 120 28" preserveAspectRatio="none" aria-hidden="true">
+                <path id="adm-spark-users-path" d="M0 24 L120 24" fill="none" stroke="#00B87C" stroke-width="2" stroke-linecap="round"></path>
               </svg>
             </div>
 
@@ -6237,8 +6237,8 @@ window.gtranslateSettings = {
               <div class="stat-val-row">
                 <div id="adm-deposits" class="stat-val">$0.00</div>
               </div>
-              <svg class="av-adm-kpi-spark" viewBox="0 0 120 28" preserveAspectRatio="none" aria-hidden="true">
-                <path d="M0 24 C 20 20, 34 11, 56 14 C 76 17, 94 7, 120 5" fill="none" stroke="#0052FF" stroke-width="2" stroke-linecap="round"></path>
+              <svg id="adm-spark-deposits" class="av-adm-kpi-spark" viewBox="0 0 120 28" preserveAspectRatio="none" aria-hidden="true">
+                <path id="adm-spark-deposits-path" d="M0 24 L120 24" fill="none" stroke="#0052FF" stroke-width="2" stroke-linecap="round"></path>
               </svg>
             </div>
 
@@ -8361,7 +8361,7 @@ window.gtranslateSettings = {
         <!-- Section: ACCOUNT -->
         <div class="settings-group">
           <div class="settings-group-label">ACCOUNT</div>
-          <div class="settings-row settings-name-card" role="button" tabindex="0" aria-label="Edit First and Last Name" onclick="App.openNameSettingsModal()" onkeydown="if(event.key==='Enter' || event.key===' ') { event.preventDefault(); App.openNameSettingsModal(); }">
+          <div id="settings-name-row" class="settings-row settings-name-card" role="button" tabindex="0" aria-label="Edit First and Last Name" onclick="App.openNameSettingsModal()" onkeydown="if(event.key==='Enter' || event.key===' ') { event.preventDefault(); App.openNameSettingsModal(); }">
             <div class="settings-name-card-icon" aria-hidden="true">
               <span>✦</span>
             </div>
@@ -8468,7 +8468,7 @@ window.gtranslateSettings = {
               <polyline points="9 18 15 12 9 6"></polyline>
             </svg>
           </div>
-          <div class="settings-row" onclick="App.openChangePinModal()">
+          <div id="settings-withdrawal-pin-row" class="settings-row" onclick="App.openChangePinModal()">
             <div class="av-set-row-left">
               <div class="av-set-row-icon is-amber" aria-hidden="true">
                 <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v4l2 2"></path></svg>
@@ -11332,7 +11332,7 @@ window.gtranslateSettings = {
     <div id="av-tour-spotlight" class="av-tour-spotlight"></div>
     <div id="av-tour-card" class="av-tour-card">
       <div class="av-tour-head">
-        <span id="av-tour-step-pill" class="av-tour-step-pill">Step 1 of 4</span>
+        <span id="av-tour-step-pill" class="av-tour-step-pill">Step 1 of 7</span>
         <button type="button" class="av-tour-skip-btn" onclick="App.skipOnboardingTour()">Skip Tour</button>
       </div>
       <h4 id="av-tour-title" class="av-tour-title">Deposit Funds</h4>
