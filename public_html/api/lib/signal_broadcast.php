@@ -150,13 +150,13 @@ if (!function_exists('primex_batch_compute_user_eligibility')) {
             ],
             'deposits' => [
                 'table' => 'deposits',
-                'params' => ['select' => 'user_id,amount,status,asset'],
+                'params' => ['select' => 'id,user_id,amount,status,asset,created_at'],
                 'headers' => ['Range: 0-9999']
             ],
             'ledger' => [
                 'table' => 'ledger_entries',
                 'params' => [
-                    'select' => 'user_id,entry_type,asset,amount,description,reference_id',
+                    'select' => 'id,user_id,entry_type,asset,amount,description,reference_id,created_at',
                     'entry_type' => 'in.(REFERRAL_COMMISSION,DEPOSIT_BONUS,BONUS,PROMO_BONUS,WELCOME_BONUS,STIPEND,ADJUSTMENT)'
                 ],
                 'headers' => ['Range: 0-9999']
@@ -185,6 +185,7 @@ if (!function_exists('primex_batch_compute_user_eligibility')) {
                     'deposit_adjustments' => 0.0,
                     'referral_bonus_raw' => 0.0,
                     'deposit_bonus_raw' => 0.0,
+                    'raw_add_deposits' => [],
                 ];
             }
         };
@@ -194,7 +195,7 @@ if (!function_exists('primex_batch_compute_user_eligibility')) {
             if (empty($res['success']) || !is_array($res['data'] ?? null)) return [];
             $rows = $res['data'];
             $totalCount = isset($res['count']) ? (int)$res['count'] : count($rows);
-            if ($totalCount > count($rows) && count($rows) > 0) {
+            if (count($rows) >= 1000 || ($totalCount > count($rows) && count($rows) > 0)) {
                 $full = $supabase->selectAll($table, $params, 1000);
                 if (!empty($full['success']) && is_array($full['data'] ?? null)) {
                     return $full['data'];
@@ -218,7 +219,7 @@ if (!function_exists('primex_batch_compute_user_eligibility')) {
             elseif ($wType === 'trading') $byUser[$uid]['trading'] += $val;
         }
 
-        $depositRows = $extractAll('deposits', 'deposits', ['select' => 'user_id,amount,status,asset']);
+        $depositRows = $extractAll('deposits', 'deposits', ['select' => 'id,user_id,amount,status,asset,created_at']);
         foreach ($depositRows as $dep) {
             $uid = trim((string)($dep['user_id'] ?? ''));
             if ($uid === '') continue;
@@ -226,12 +227,17 @@ if (!function_exists('primex_batch_compute_user_eligibility')) {
             $depAsset = strtoupper(trim((string)($dep['asset'] ?? 'USDT')));
             if ($depAsset === 'USDT' && in_array($status, ['COMPLETED', 'APPROVED', 'CONFIRMED'], true)) {
                 $ensure($uid);
-                $byUser[$uid]['approved_deposits'] += max(0.0, (float)($dep['amount'] ?? 0));
+                $amt = max(0.0, (float)($dep['amount'] ?? 0));
+                $byUser[$uid]['approved_deposits'] += $amt;
+                $depId = trim((string)($dep['id'] ?? ''));
+                if ($depId !== '' && primex_additional_signals_for_deposit($amt) > 0) {
+                    $byUser[$uid]['raw_add_deposits'][$depId] = $amt;
+                }
             }
         }
 
         $ledgerRows = $extractAll('ledger', 'ledger_entries', [
-            'select' => 'user_id,entry_type,asset,amount,description,reference_id',
+            'select' => 'id,user_id,entry_type,asset,amount,description,reference_id,created_at',
             'entry_type' => 'in.(REFERRAL_COMMISSION,DEPOSIT_BONUS,BONUS,PROMO_BONUS,WELCOME_BONUS,STIPEND,ADJUSTMENT)'
         ]);
         foreach ($ledgerRows as $entry) {
@@ -255,6 +261,10 @@ if (!function_exists('primex_batch_compute_user_eligibility')) {
                     $byUser[$uid]['referral_bonus_raw'] += $amount;
                 } elseif (strpos($desc, '[DEPOSIT]') === 0 || strpos($ref, '[DEPOSIT]') === 0) {
                     $byUser[$uid]['deposit_adjustments'] += $amount;
+                    $lid = trim((string)($entry['id'] ?? ''));
+                    if ($lid !== '' && primex_additional_signals_for_deposit($amount) > 0) {
+                        $byUser[$uid]['raw_add_deposits']['adj_ledger_' . $lid] = $amount;
+                    }
                 } elseif (strpos($desc, '[PROFIT]') === 0 || strpos($desc, '[OTHER]') === 0) {
                     $byUser[$uid]['deposit_bonus_raw'] += $amount;
                 } elseif (preg_match('/\bREFERRAL\b/i', $sourceText)) {
@@ -299,6 +309,28 @@ if (!function_exists('primex_batch_compute_user_eligibility')) {
             $eligibleCapital = round(max($fundedDepositPrincipal, $depositBalanceTotal + $depositBonusTotal), 2);
 
             $addRec = $addRecordsByUser[$uid] ?? ['user_id' => $uid, 'grants' => [], 'usages' => []];
+            if (!isset($addRec['grants']) || !is_array($addRec['grants'])) $addRec['grants'] = [];
+            if (!empty($acc['raw_add_deposits'])) {
+                $existingDeps = [];
+                foreach ($addRec['grants'] as $gk => $gv) {
+                    if (!is_array($gv)) continue;
+                    $did = trim((string)($gv['deposit_id'] ?? ''));
+                    if ($did !== '') $existingDeps[$did] = true;
+                    if (strpos((string)$gk, 'DEP:') === 0) $existingDeps[substr((string)$gk, 4)] = true;
+                }
+                foreach ($acc['raw_add_deposits'] as $rDepId => $rDepAmt) {
+                    if (isset($existingDeps[$rDepId]) || isset($addRec['grants']['DEP:' . $rDepId])) continue;
+                    $rCredits = primex_additional_signals_for_deposit((float)$rDepAmt);
+                    if ($rCredits > 0) {
+                        $addRec['grants']['DEP:' . $rDepId] = [
+                            'credits' => $rCredits,
+                            'source' => 'DEPOSIT',
+                            'deposit_amount' => round((float)$rDepAmt, 2),
+                            'deposit_id' => $rDepId,
+                        ];
+                    }
+                }
+            }
             $addSummary = primex_summarize_additional_signal_record($addRec, $addExecByUser[$uid] ?? []);
 
             $out[$uid] = [
@@ -313,13 +345,40 @@ if (!function_exists('primex_batch_compute_user_eligibility')) {
     }
 }
 
+if (!function_exists('primex_acquire_signal_broadcast_flock')) {
+    function primex_acquire_signal_broadcast_flock(string $sigId) {
+        $lockPath = primex_signal_broadcast_state_path($sigId) . '.lock';
+        $fp = @fopen($lockPath, 'c+');
+        if (!is_resource($fp)) {
+            return null;
+        }
+        if (!@flock($fp, LOCK_EX | LOCK_NB)) {
+            @fclose($fp);
+            return false;
+        }
+        return $fp;
+    }
+}
+
 if (!function_exists('primex_broadcast_signal_live_if_needed')) {
-    function primex_broadcast_signal_live_if_needed(SupabaseClient $supabase, array $signal): array {
+    function primex_broadcast_signal_live_if_needed(SupabaseClient $supabase, array $signal, bool $forceRetryPartial = false): array {
         if (!$supabase->isConfigured() || !primex_is_signal_live_for_broadcast($signal)) {
             return ['sent' => 0, 'skipped' => true, 'reason' => 'not_live_or_test'];
         }
 
         $sigId = trim((string)$signal['id']);
+        $flockHandle = primex_acquire_signal_broadcast_flock($sigId);
+        if ($flockHandle === false) {
+            return ['sent' => 0, 'skipped' => true, 'reason' => 'broadcast_in_progress'];
+        }
+
+        $releaseFlock = static function () use ($flockHandle): void {
+            if (is_resource($flockHandle)) {
+                @flock($flockHandle, LOCK_UN);
+                @fclose($flockHandle);
+            }
+        };
+
         $lockKey = 'SIGNAL_LIVE_BROADCAST_' . substr(preg_replace('/[^A-Za-z0-9._:-]/', '_', $sigId), 0, 100);
 
         $existing = $supabase->select('system_settings', [
@@ -329,20 +388,23 @@ if (!function_exists('primex_broadcast_signal_live_if_needed')) {
         ]);
         if (!empty($existing['success']) && !empty($existing['data'][0])) {
             $lockVal = (string)($existing['data'][0]['setting_value'] ?? '');
-            if (strpos($lockVal, 'SENT:') === 0) {
+            if (strpos($lockVal, 'SENT:') === 0 && !$forceRetryPartial) {
+                $releaseFlock();
                 return ['sent' => 0, 'skipped' => true, 'reason' => 'already_broadcast'];
             }
             if (strpos($lockVal, 'LOCKED:') === 0) {
                 $lockedIso = substr($lockVal, 7);
                 $lockedTs = strtotime($lockedIso);
                 if ($lockedTs !== false && (time() - $lockedTs) < 90) {
+                    $releaseFlock();
                     return ['sent' => 0, 'skipped' => true, 'reason' => 'broadcast_in_progress'];
                 }
             }
-            if (strpos($lockVal, 'PARTIAL:') === 0) {
+            if (strpos($lockVal, 'PARTIAL:') === 0 && !$forceRetryPartial) {
                 $parts = explode(':', $lockVal, 4);
                 $partialTs = isset($parts[3]) ? strtotime($parts[3]) : false;
                 if ($partialTs !== false && (time() - $partialTs) < 45) {
+                    $releaseFlock();
                     return ['sent' => 0, 'skipped' => true, 'reason' => 'retry_cooldown'];
                 }
             }
@@ -351,9 +413,11 @@ if (!function_exists('primex_broadcast_signal_live_if_needed')) {
         $lockUpsert = $supabase->upsert('system_settings', [[
             'setting_key' => $lockKey,
             'setting_value' => 'LOCKED:' . gmdate('Y-m-d\TH:i:s\Z'),
+            'description' => 'Signal live email broadcast lock for ' . substr($sigId, 0, 64),
             'updated_at' => gmdate('Y-m-d H:i:s')
         ]], 'setting_key');
-        if (empty($lockUpsert['success'])) {
+        if (empty($lockUpsert['success']) && !is_resource($flockHandle)) {
+            $releaseFlock();
             return ['sent' => 0, 'skipped' => true, 'reason' => 'lock_failed'];
         }
 
@@ -369,9 +433,11 @@ if (!function_exists('primex_broadcast_signal_live_if_needed')) {
                 $supabase->upsert('system_settings', [[
                     'setting_key' => $lockKey,
                     'setting_value' => 'PARTIAL:0:0:' . gmdate('Y-m-d\TH:i:s\Z'),
+                    'description' => 'Signal live email broadcast lock for ' . substr($sigId, 0, 64),
                     'updated_at' => gmdate('Y-m-d H:i:s')
                 ]], 'setting_key');
             } catch (Throwable $e) {}
+            $releaseFlock();
             return ['sent' => 0, 'skipped' => true, 'reason' => 'profiles_unavailable'];
         }
 
@@ -494,9 +560,12 @@ if (!function_exists('primex_broadcast_signal_live_if_needed')) {
             $supabase->upsert('system_settings', [[
                 'setting_key' => $lockKey,
                 'setting_value' => $lockStateValue,
+                'description' => 'Signal live email broadcast lock for ' . substr($sigId, 0, 64),
                 'updated_at' => gmdate('Y-m-d H:i:s')
             ]], 'setting_key');
         } catch (Throwable $e) {}
+
+        $releaseFlock();
 
         if (function_exists('primex_record_log')) {
             primex_record_log(

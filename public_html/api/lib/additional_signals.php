@@ -196,14 +196,18 @@ if (!function_exists('primex_summarize_additional_signal_record')) {
         return [
             'remaining' => $remaining,
             'granted_total' => $grantedTotal,
+            'total_earned' => $grantedTotal,
             'used_total' => $usedTotal,
+            'used' => $usedTotal,
             'daily_limit' => $dailyLimit,
             'used_today' => $usedToday,
             'remaining_today' => $remainingToday,
             'can_use_today' => $remainingToday > 0,
             'pkt_date' => $todayPkt,
             'from_deposits' => $fromDeposits,
+            'deposit_credits' => $fromDeposits,
             'from_referrals' => $fromReferrals,
+            'referral_credits' => $fromReferrals,
             'reward_usdt' => 4.00,
             'earned_additional_usdt' => round($usedTotal * 4.00, 2),
             'separate_from_30d_plan' => true,
@@ -214,9 +218,117 @@ if (!function_exists('primex_summarize_additional_signal_record')) {
     }
 }
 
+if (!function_exists('primex_reconcile_user_additional_grants')) {
+    function primex_reconcile_user_additional_grants(SupabaseClient $supabase, string $userId, array &$record): bool {
+        if ($userId === '' || !$supabase->isConfigured()) return false;
+        if (!isset($record['grants']) || !is_array($record['grants'])) $record['grants'] = [];
+
+        $existingDepositIds = [];
+        foreach ($record['grants'] as $gKey => $g) {
+            if (!is_array($g)) continue;
+            $depId = trim((string)($g['deposit_id'] ?? ''));
+            if ($depId !== '') $existingDepositIds[$depId] = true;
+            if (strpos((string)$gKey, 'DEP:') === 0) {
+                $existingDepositIds[substr((string)$gKey, 4)] = true;
+            }
+        }
+
+        $changed = false;
+        $batch = $supabase->selectMany([
+            'deposits' => [
+                'table' => 'deposits',
+                'params' => [
+                    'user_id' => 'eq.' . $userId,
+                    'select' => 'id,amount,status,asset,created_at',
+                    'order' => 'created_at.asc',
+                    'limit' => '200'
+                ]
+            ],
+            'ledger' => [
+                'table' => 'ledger_entries',
+                'params' => [
+                    'user_id' => 'eq.' . $userId,
+                    'entry_type' => 'eq.ADJUSTMENT',
+                    'asset' => 'eq.USDT',
+                    'select' => 'id,amount,description,reference_id,created_at',
+                    'order' => 'created_at.asc',
+                    'limit' => '200'
+                ]
+            ]
+        ]);
+
+        foreach (($batch['deposits']['data'] ?? []) as $dep) {
+            $depStatus = strtoupper(trim((string)($dep['status'] ?? '')));
+            if (!in_array($depStatus, ['COMPLETED', 'APPROVED', 'CONFIRMED'], true)) continue;
+            $depAsset = strtoupper(trim((string)($dep['asset'] ?? 'USDT')));
+            if ($depAsset !== '' && $depAsset !== 'USDT') continue;
+            $depId = trim((string)($dep['id'] ?? ''));
+            $amt = (float)($dep['amount'] ?? 0);
+            $credits = primex_additional_signals_for_deposit($amt);
+            if ($depId === '' || $credits <= 0) continue;
+            if (isset($existingDepositIds[$depId]) || isset($record['grants']['DEP:' . $depId])) continue;
+
+            $record['grants']['DEP:' . $depId] = [
+                'credits' => $credits,
+                'source' => 'DEPOSIT',
+                'deposit_amount' => round($amt, 2),
+                'deposit_id' => $depId,
+                'related_user_id' => '',
+                'reward_each_usdt' => 4.00,
+                'granted_at' => (string)($dep['created_at'] ?? gmdate('Y-m-d H:i:s')),
+            ];
+            $existingDepositIds[$depId] = true;
+            $changed = true;
+        }
+
+        foreach (($batch['ledger']['data'] ?? []) as $entry) {
+            $amt = (float)($entry['amount'] ?? 0);
+            $credits = primex_additional_signals_for_deposit($amt);
+            if ($credits <= 0) continue;
+            $desc = strtoupper(trim((string)($entry['description'] ?? '')));
+            $ref = strtoupper(trim((string)($entry['reference_id'] ?? '')));
+            if (strpos($desc, '[DEPOSIT]') !== 0 && strpos($ref, '[DEPOSIT]') !== 0) continue;
+            $lid = trim((string)($entry['id'] ?? ''));
+            if ($lid === '') continue;
+            $adjDepId = 'adj_ledger_' . $lid;
+            $grantKey = 'DEP:' . $adjDepId;
+            if (isset($existingDepositIds[$adjDepId]) || isset($record['grants'][$grantKey])) continue;
+            // Also guard if another adj key was already stored with matching ledger id
+            $alreadyMatched = false;
+            foreach ($existingDepositIds as $k => $_) {
+                if ($k === $lid || $k === $adjDepId) {
+                    $alreadyMatched = true;
+                    break;
+                }
+            }
+            if ($alreadyMatched) continue;
+
+            $record['grants'][$grantKey] = [
+                'credits' => $credits,
+                'source' => 'DEPOSIT',
+                'deposit_amount' => round($amt, 2),
+                'deposit_id' => $adjDepId,
+                'related_user_id' => '',
+                'reward_each_usdt' => 4.00,
+                'granted_at' => (string)($entry['created_at'] ?? gmdate('Y-m-d H:i:s')),
+            ];
+            $existingDepositIds[$adjDepId] = true;
+            $changed = true;
+        }
+
+        if ($changed) {
+            primex_save_additional_signal_record($supabase, $userId, $record);
+        }
+        return $changed;
+    }
+}
+
 if (!function_exists('primex_get_additional_signal_status')) {
     function primex_get_additional_signal_status(SupabaseClient $supabase, string $userId, array $executedSignalItems = []): array {
         $record = primex_load_additional_signal_record($supabase, $userId);
+        if ($userId !== '' && $supabase->isConfigured()) {
+            primex_reconcile_user_additional_grants($supabase, $userId, $record);
+        }
         $addExecuted = [];
         foreach ($executedSignalItems as $item) {
             if (is_array($item)) {

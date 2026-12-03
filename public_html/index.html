@@ -4191,7 +4191,7 @@ html.color-mode-red-up .market-rate-pill.neg {
 }
 
   </style>
-  <link rel="stylesheet" href="/assets/css/app.css?v=20261201_v139_signup_otp_fix">
+  <link rel="stylesheet" href="/assets/css/app.css?v=20261202_v140_signals_console_apps">
 
 <style id="alphavest-translation-widget-style">
 /* GTranslate does not inject Google's old top translation banner. Keep its selector mounted off-screen. */
@@ -8201,7 +8201,7 @@ window.gtranslateSettings = {
                   <div class="av-download-card-sub">Signed Official Package</div>
                 </div>
               </div>
-              <span class="av-download-status-tag">v3.4.1 Ready</span>
+              <span id="dl-android-status-tag" class="av-download-status-tag">v3.4.1 Ready</span>
             </div>
 
             <p class="av-download-tap-hint">Tap the Google Play logo below to begin downloading immediately.</p>
@@ -8227,11 +8227,11 @@ window.gtranslateSettings = {
             <div class="av-download-specs">
               <div class="av-download-spec-cell">
                 <span class="av-download-spec-label">Package</span>
-                <span class="av-download-spec-val">Signed APK</span>
+                <span id="dl-android-size" class="av-download-spec-val">Signed APK</span>
               </div>
               <div class="av-download-spec-cell">
                 <span class="av-download-spec-label">Build</span>
-                <span class="av-download-spec-val">v3.4.1</span>
+                <span id="dl-android-version" class="av-download-spec-val">v3.4.1</span>
               </div>
               <div class="av-download-spec-cell">
                 <span class="av-download-spec-label">Support</span>
@@ -8252,7 +8252,7 @@ window.gtranslateSettings = {
                   <div class="av-download-card-sub">Universal Mobile Build</div>
                 </div>
               </div>
-              <span class="av-download-status-tag">v3.4.1 Ready</span>
+              <span id="dl-ios-status-tag" class="av-download-status-tag">v3.4.1 Ready</span>
             </div>
 
             <p class="av-download-tap-hint">Tap the App Store logo below to begin downloading immediately.</p>
@@ -8275,11 +8275,11 @@ window.gtranslateSettings = {
             <div class="av-download-specs">
               <div class="av-download-spec-cell">
                 <span class="av-download-spec-label">Package</span>
-                <span class="av-download-spec-val">Universal IPA</span>
+                <span id="dl-ios-size" class="av-download-spec-val">Universal IPA</span>
               </div>
               <div class="av-download-spec-cell">
                 <span class="av-download-spec-label">Build</span>
-                <span class="av-download-spec-val">v3.4.1</span>
+                <span id="dl-ios-version" class="av-download-spec-val">v3.4.1</span>
               </div>
               <div class="av-download-spec-cell">
                 <span class="av-download-spec-label">Support</span>
@@ -10660,9 +10660,97 @@ window.gtranslateSettings = {
         </div>
 
         <button class="btn-primary" id="btn-confirm-execute-signal" style="padding: 12px; font-weight: 700; font-size: 14px;" onclick="App.submitExecuteSignal()">
-          ⚡ Confirm Execution &amp; Credit Profit
+          ⚡ Confirm Trade
         </button>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ANIMATED TRADE PROFIT SETTLEMENT POP-UP -->
+  <div id="modal-trade-profit" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="tp-modal-title">
+    <div class="modal-content av-tp-modal-card">
+      <button class="modal-close av-tp-close" onclick="App.closeModal('modal-trade-profit')" aria-label="Close">✕</button>
+
+      <div class="av-tp-hero">
+        <div class="av-tp-particles" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <div class="av-tp-ring-wrap">
+          <div class="av-tp-pulse-ring"></div>
+          <div class="av-tp-check-circle">
+            <svg viewBox="0 0 52 52" class="av-tp-check-svg" aria-hidden="true">
+              <circle class="av-tp-check-circle-stroke" cx="26" cy="26" r="23" fill="none"/>
+              <path class="av-tp-check-path" fill="none" d="M15 27 L23 35 L38 19"/>
+            </svg>
+          </div>
+        </div>
+
+        <div class="av-tp-status-pill" id="tp-modal-plan-badge">30-Day 2× Plan · Trade Settled</div>
+        <h3 id="tp-modal-title" class="av-tp-title">Trade Confirmed &amp; Settled</h3>
+        <div class="av-tp-pair-row">
+          <strong id="tp-modal-symbol" class="mono">BTC/USDT</strong>
+          <span id="tp-modal-direction" class="badge badge-positive">BUY</span>
+          <span id="tp-modal-rate" class="av-tp-rate-tag">+1.67%</span>
+        </div>
+      </div>
+
+      <div class="av-tp-amount-panel">
+        <div class="av-tp-amount-label">Profit Credited Automatically</div>
+        <div id="tp-modal-profit-val" class="av-tp-amount-val mono">+$0.00 USDT</div>
+        <div id="tp-modal-sub-note" class="av-tp-amount-sub">Added directly to your Future Trading Balance</div>
+      </div>
+
+      <div class="av-tp-stats-grid">
+        <div class="av-tp-stat-cell">
+          <span class="av-tp-stat-k">Updated Future Balance</span>
+          <strong id="tp-modal-future-bal" class="av-tp-stat-v mono">$0.00</strong>
+        </div>
+        <div class="av-tp-stat-cell">
+          <span class="av-tp-stat-k">Settlement Speed</span>
+          <strong class="av-tp-stat-v" style="color:#059669;">Instant Verified</strong>
+        </div>
+      </div>
+
+      <button type="button" class="btn-primary av-tp-done-btn" onclick="App.closeModal('modal-trade-profit')">
+        Continue Trading
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL: MOBILE APP UPGRADE NOTIFICATION (CONTROLLED FROM CONSOLE) -->
+  <div id="modal-app-upgrade" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="app-upg-title">
+    <div class="modal-content av-upg-modal-card">
+      <button class="modal-close" onclick="App.dismissAppUpgradeModal()" aria-label="Close upgrade alert">✕</button>
+
+      <div class="av-upg-header-band">
+        <div class="av-upg-app-icon">
+          <img src="/assets/aistudio/primex-mark_326fd678.webp" alt="PRIME X CAPITAL">
+        </div>
+        <div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+            <span class="av-upg-badge">OFFICIAL UPGRADE</span>
+            <span id="app-upg-version-pill" class="av-upg-ver-pill mono">v3.4.2</span>
+          </div>
+          <h3 id="app-upg-title" style="margin:0;font-size:18px;font-weight:800;color:#0F172A;">Mobile App Update Available</h3>
+        </div>
+      </div>
+
+      <p id="app-upg-message" class="av-upg-message">
+        An upgraded Android &amp; iPhone package has been released with faster live signal alerts and enhanced security. Update now for the best experience.
+      </p>
+
+      <div id="app-upg-actions" class="av-upg-actions">
+        <button id="app-upg-btn-android" type="button" class="av-upg-dl-btn is-primary" onclick="App.downloadMobileApp('android'); App.dismissAppUpgradeModal();">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M5 16V9a7 7 0 0 1 14 0v7"/><line x1="8" y1="3.5" x2="10" y2="6"/><line x1="16" y1="3.5" x2="14" y2="6"/><rect x="5" y="10" width="14" height="9" rx="2"/></svg>
+          <span>Upgrade Android App (.apk) <small id="app-upg-android-meta" class="mono"></small></span>
+        </button>
+        <button id="app-upg-btn-ios" type="button" class="av-upg-dl-btn is-dark" onclick="App.downloadMobileApp('ios'); App.dismissAppUpgradeModal();">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45z"/></svg>
+          <span>Upgrade iPhone App (.ipa) <small id="app-upg-ios-meta" class="mono"></small></span>
+        </button>
+      </div>
+
+      <button type="button" class="av-upg-later-btn" onclick="App.dismissAppUpgradeModal()">Remind Me Later</button>
     </div>
   </div>
 
@@ -11484,7 +11572,7 @@ window.gtranslateSettings = {
   </script>
   <script>
 (function(){
-  const CACHE_VERSION = "20261201_v139_signup_otp_fix";
+  const CACHE_VERSION = "20261202_v140_signals_console_apps";
   const KEY = "alphavest_cache_version";
   try {
     const old = localStorage.getItem(KEY);
@@ -11516,18 +11604,18 @@ window.gtranslateSettings = {
   } catch(e) {}
 })();
 </script>
-<script defer src="/assets/js/3d-engine.js?v=20261201_v139_signup_otp_fix"></script>
-  <script defer src="/assets/js/chart.js?v=20261201_v139_signup_otp_fix"></script>
+<script defer src="/assets/js/3d-engine.js?v=20261202_v140_signals_console_apps"></script>
+  <script defer src="/assets/js/chart.js?v=20261202_v140_signals_console_apps"></script>
   <!-- Local Georgian localization only; external Google Translate toolbar disabled. -->
-  <script defer src="/assets/js/app.js?v=20261201_v139_signup_otp_fix"></script>
-  <script defer src="/assets/js/georgian-localization.js?v=20261201_v139_signup_otp_fix"></script>
+  <script defer src="/assets/js/app.js?v=20261202_v140_signals_console_apps"></script>
+  <script defer src="/assets/js/georgian-localization.js?v=20261202_v140_signals_console_apps"></script>
   <script>
     // PRIME X CAPITAL hot-update manager: detect a new deployment while the page is open,
     // activate the new service worker, then reload once. Auth/session storage is untouched.
     (function(){
       'use strict';
       if (!('serviceWorker' in navigator) || !window.fetch) return;
-      var SW_BUILD = "20261201_v139_signup_otp_fix";
+      var SW_BUILD = "20261202_v140_signals_console_apps";
       var CHECK_MS = 120000;
       var VERSION_KEY = 'alphavest_hot_update_version';
       var busy = false;

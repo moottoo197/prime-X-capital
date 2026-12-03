@@ -751,15 +751,25 @@ const App = {
         let lastError = null;
         let csrfRefreshed = false;
         const maxRetries = (isGet && !cleanEndpoint.startsWith('/auth/')) ? 0 : retries;
+        const reqTimeoutMs = isGet ? 18000 : 30000;
         for (let attempt = 0; attempt <= maxRetries; attempt++) {
           try {
-            const res = await runWithSlot(() => fetch(url, {
-              method: normalizedMethod,
-              headers,
-              cache: 'no-store',
-              credentials: 'include',
-              body: body ? (body instanceof FormData ? body : JSON.stringify(body)) : null
-            }));
+            const res = await runWithSlot(async () => {
+              const controller = typeof AbortController === 'function' ? new AbortController() : null;
+              const timerId = controller ? setTimeout(() => { try { controller.abort(); } catch (e) {} }, reqTimeoutMs) : null;
+              try {
+                return await fetch(url, {
+                  method: normalizedMethod,
+                  headers,
+                  cache: 'no-store',
+                  credentials: 'include',
+                  signal: controller ? controller.signal : undefined,
+                  body: body ? (body instanceof FormData ? body : JSON.stringify(body)) : null
+                });
+              } finally {
+                if (timerId) clearTimeout(timerId);
+              }
+            });
 
             // NEVER automatically retry 429 or 503. Retrying a rate-limited or
             // Entry-Process-saturated request amplifies the outage across Hostinger.
@@ -849,7 +859,7 @@ const App = {
             }
           } catch (err) {
             lastError = err;
-            if (attempt < retries) {
+            if (attempt < maxRetries) {
               const delay = Math.min(4000, 500 * (2 ** attempt)) + Math.floor(Math.random() * 250);
               await new Promise(r => setTimeout(r, delay));
               continue;
@@ -858,10 +868,13 @@ const App = {
         }
 
         console.warn('[API Client]', cleanEndpoint, lastError && lastError.message ? lastError.message : lastError);
-        const errMsg = (lastError && lastError.message && !lastError.message.includes('Failed to fetch'))
-          ? lastError.message
-          : 'Network connection failed. Check your internet connection or server availability.';
-        return { success: false, error_code: 'NETWORK_ERROR', message: errMsg };
+        const isTimeoutErr = lastError && (lastError.name === 'AbortError' || /abort|timed?\s*out/i.test(String(lastError.message || '')));
+        const errMsg = isTimeoutErr
+          ? 'Server request timed out. Please try again.'
+          : ((lastError && lastError.message && !lastError.message.includes('Failed to fetch'))
+            ? lastError.message
+            : 'Network connection failed. Check your internet connection or server availability.');
+        return { success: false, error_code: isTimeoutErr ? 'TIMEOUT' : 'NETWORK_ERROR', message: errMsg };
       } catch (err) {
         console.warn('[API Client]', cleanEndpoint, err && err.message ? err.message : err);
         return { success: false, error_code: 'CLIENT_ERROR', message: 'Unable to contact the server.' };
@@ -3992,8 +4005,11 @@ const App = {
 
   downloadMobileApp(platform = 'android') {
     const isIos = String(platform || '').toLowerCase() === 'ios';
-    const filename = isIos ? 'PRIME-X-CAPITAL-iOS.ipa' : 'PRIME-X-CAPITAL-Android.apk';
-    const url = `/api/app/download.php?platform=${isIos ? 'ios' : 'android'}`;
+    const platKey = isIos ? 'ios' : 'android';
+    const buildInfo = this.state.systemConfig?.app_builds?.[platKey] || null;
+    const filename = buildInfo?.filename || (isIos ? 'PRIME-X-CAPITAL-iOS.ipa' : 'PRIME-X-CAPITAL-Android.apk');
+    const verTag = buildInfo?.version ? `&v=${encodeURIComponent(String(buildInfo.version))}` : '';
+    const url = buildInfo?.download_url || `/api/app/download.php?platform=${platKey}${verTag}`;
     try {
       const link = document.createElement('a');
       link.href = url;
@@ -4594,9 +4610,58 @@ const App = {
       container.innerHTML = `<div style="text-align: center; padding: 20px; color: var(--text-muted);">Loading live quantitative signals...</div>`;
     }
 
-    const res = await this.api('/signals.php');
-    if (!res.success || !res.data) {
-      if (container) container.innerHTML = `<div style="text-align: center; padding: 20px; color: var(--text-muted);">No active signals available at this time.</div>`;
+    let res = null;
+    try {
+      res = await this.api('/signals.php');
+    } catch (err) {
+      res = { success: false, message: err?.message || 'Unable to load signals.' };
+    }
+
+    if (!res || !res.success || !res.data) {
+      if (!Array.isArray(this.state.signals)) this.state.signals = [];
+      const cachedBal = Number(this.state.balances?.future_total_usdt ?? this.state.balances?.breakdown?.trading_total_usdt ?? 0);
+      const kpiFutEl = document.getElementById('sig-kpi-future-bal');
+      const kpiFutMetaEl = document.getElementById('sig-kpi-future-meta');
+      const kpiAddEl = document.getElementById('sig-kpi-add-remaining');
+      const kpiAddMetaEl = document.getElementById('sig-kpi-add-meta');
+      if (kpiFutEl && kpiFutEl.textContent.trim().toLowerCase().includes('loading')) {
+        kpiFutEl.textContent = `$${cachedBal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      }
+      if (kpiFutMetaEl && kpiFutMetaEl.textContent.trim().toLowerCase().includes('verifying')) {
+        kpiFutMetaEl.textContent = cachedBal >= 100
+          ? 'Qualified ($100 Min) · Daily signals unlocked'
+          : 'Minimum $100 USDT Future Balance required for daily signals';
+      }
+      if (kpiAddEl && kpiAddEl.textContent.trim().toLowerCase().includes('loading')) {
+        const cachedAdd = Number(this.state.signalsData?.additional_signals?.remaining ?? 0);
+        kpiAddEl.textContent = `${cachedAdd} Remaining`;
+      }
+      if (kpiAddMetaEl && kpiAddMetaEl.textContent.trim().toLowerCase().includes('loading')) {
+        kpiAddMetaEl.textContent = 'Deposit $300+ or invite a $300+ depositor to unlock Additional Signals';
+      }
+      if (quotaBadge && quotaBadge.textContent.trim().toLowerCase().includes('loading')) {
+        quotaBadge.textContent = '0 / 2 Dispatched Today';
+      }
+      if (eligBanner && (!eligBanner.innerHTML.trim() || eligBanner.textContent.trim().toLowerCase().includes('checking'))) {
+        eligBanner.innerHTML = `
+          <div class="card" style="background: #F8FAFC; border: 1px solid #E2E8F0; padding: 12px 14px; border-radius: 12px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <span style="font-size:12.5px;color:#475569;font-weight:600;">Signal feed temporarily unavailable. Tap Refresh to sync live signal eligibility.</span>
+              <button type="button" class="btn-secondary" style="padding:6px 14px;font-size:12px;border-radius:999px;" onclick="App.loadSignals()">↻ Retry</button>
+            </div>
+          </div>`;
+      }
+      if (container) {
+        container.innerHTML = `<div style="text-align: center; padding: 20px; color: var(--text-muted);">No active signals available at this time.</div>`;
+      }
+      if (userHistory && userHistory.textContent.trim().toLowerCase().includes('loading')) {
+        userHistory.innerHTML = `
+          <div style="text-align: center; padding: 16px; color: var(--text-dim); font-size: 12px;">
+            Unable to load signal execution history right now. Tap Retry above to refresh.
+          </div>`;
+      }
+      this.renderHomeSignals();
+      if (this.state.currentView === 'signals') this.initSignalsTerminal();
       return;
     }
 
@@ -4961,14 +5026,14 @@ const App = {
           actionWrap.innerHTML = `<span class="badge badge-positive" style="padding:8px 14px;">✅ Confirmed (${isAdditional ? 'Additional' : `+${levels.pct}%`})</span>`;
         } else if (isAdditional) {
           if (addRemaining > 0 && addUsedToday < 1) {
-            actionWrap.innerHTML = `<button type="button" class="btn-primary" style="padding:10px 18px;font-size:13px;font-weight:800;border-radius:999px;" data-alpha-action="signal:${this.escapeHtml(activeSig.id)}" onclick="App.confirmSignalDirectly('${this.escapeHtml(activeSig.id)}')">🎁 Confirm Additional Signal</button>`;
+            actionWrap.innerHTML = `<button type="button" class="btn-primary" style="padding:10px 18px;font-size:13px;font-weight:800;border-radius:999px;" data-alpha-action="signal:${this.escapeHtml(activeSig.id)}" onclick="App.confirmSignalDirectly('${this.escapeHtml(activeSig.id)}')">🎁 Confirm Trade (Additional)</button>`;
           } else if (addRemaining > 0 && addUsedToday >= 1) {
-            actionWrap.innerHTML = `<span class="badge badge-positive" style="padding:8px 14px;">✅ Today's Additional Signal (1/Day) Used · ${addRemaining} Remaining</span>`;
+            actionWrap.innerHTML = `<span class="badge badge-positive" style="padding:8px 14px;">✅ Today's Additional Trade (1/Day) Used · ${addRemaining} Remaining</span>`;
           } else {
             actionWrap.innerHTML = `<button type="button" class="btn-secondary" style="padding:9px 16px;font-size:12px;font-weight:700;border-radius:999px;" onclick="App.openDepositModal()">🔒 Deposit $300+ or Invite Friend to Unlock Additional Signal</button>`;
           }
         } else if (sigData.is_eligible) {
-          actionWrap.innerHTML = `<button type="button" class="btn-primary" style="padding:10px 18px;font-size:13px;font-weight:800;border-radius:999px;" data-alpha-action="signal:${this.escapeHtml(activeSig.id)}" onclick="App.confirmSignalDirectly('${this.escapeHtml(activeSig.id)}')">⚡ Confirm Signal (+${levels.pct}%)</button>`;
+          actionWrap.innerHTML = `<button type="button" class="btn-primary" style="padding:10px 18px;font-size:13px;font-weight:800;border-radius:999px;" data-alpha-action="signal:${this.escapeHtml(activeSig.id)}" onclick="App.confirmSignalDirectly('${this.escapeHtml(activeSig.id)}')">⚡ Confirm Trade (+${levels.pct}%)</button>`;
         } else if (sigData.needs_future_transfer) {
           actionWrap.innerHTML = `<button type="button" class="btn-primary" style="padding:9px 16px;font-size:12px;font-weight:700;border-radius:999px;" onclick="App.navigate('transfer')">⇄ Transfer to Future</button>`;
         } else {
@@ -5135,10 +5200,10 @@ const App = {
       this.toast('Signal confirmation is already processing. Please wait.', 'warning');
       return;
     }
-    this.setActionButtons(actionScope, true, 'Confirming...');
+    this.setActionButtons(actionScope, true, 'Confirming Trade...');
 
     try {
-      this.toast(isAdditional ? '🎁 Confirming Additional Signal...' : '⚡ Confirming signal & automatically crediting profit...', 'info');
+      this.toast(isAdditional ? '🎁 Confirming Additional Trade...' : '⚡ Confirming trade & crediting profit...', 'info');
       const res = await this.api('/signals/execute.php', 'POST', {
         signal_id: signalId,
         stake_amount: isAdditional ? 0 : 100,
@@ -5146,25 +5211,112 @@ const App = {
       });
 
       if (res.success) {
-        const profitPrefix = res.data?.profit_amount !== undefined ? `+$${Number(res.data.profit_amount).toFixed(2)} USDT ` : '';
-        this.toast(res.message || `Signal confirmed! ${profitPrefix}profit automatically added to your balance!`, 'success');
+        const execPayload = res.data || {};
         this.state.signals = (this.state.signals || []).filter(sig => sig.id !== signalId);
         this.renderHomeSignals();
         await this.loadBalances();
         await this.loadSignals();
         this.updateHomeHeroBalance();
+        this.showTradeProfitPopup(execPayload, s);
         this.endAction(actionScope, true);
       } else {
-        this.toast(res.message || 'Signal confirmation failed', 'error');
+        this.toast(res.message || 'Trade confirmation failed', 'error');
         await this.loadSignals();
         this.endAction(actionScope, false);
       }
     } catch (err) {
-      this.toast('Failed to confirm signal: ' + (err.message || err), 'error');
+      this.toast('Failed to confirm trade: ' + (err.message || err), 'error');
       this.endAction(actionScope, false);
     } finally {
       this.setActionButtons(actionScope, false);
       if (this.state.actionLocks.has(actionScope)) this.endAction(actionScope, false);
+    }
+  },
+
+  showTradeProfitPopup(execData = {}, signal = null) {
+    const modal = document.getElementById('modal-trade-profit');
+    const symbol = execData.symbol || signal?.symbol || 'BTC/USDT';
+    const direction = String(execData.direction || signal?.direction || 'BUY').toUpperCase();
+    const isAdditional = Boolean(
+      execData.is_additional ||
+      signal?.is_additional ||
+      Number(signal?.daily_slot) === 3 ||
+      String(signal?.id || execData.signal_id || '').startsWith('sig_add_')
+    );
+    const profitAmt = Number(execData.profit_amount ?? (isAdditional ? 4 : 0));
+    const profitPct = Number(execData.profit_percentage ?? signal?.profit_percentage ?? 1.67);
+    const newFutureBal = Number(
+      execData.new_trading_balance ??
+      this.state.signalsData?.future_balance_usdt ??
+      this.state.balances?.future_total_usdt ??
+      0
+    );
+
+    if (!modal) {
+      this.toast(`Trade confirmed! +$${profitAmt.toFixed(2)} USDT added to your balance.`, 'success');
+      return;
+    }
+
+    const planBadgeEl = document.getElementById('tp-modal-plan-badge');
+    const symEl = document.getElementById('tp-modal-symbol');
+    const dirEl = document.getElementById('tp-modal-direction');
+    const rateEl = document.getElementById('tp-modal-rate');
+    const profitValEl = document.getElementById('tp-modal-profit-val');
+    const subNoteEl = document.getElementById('tp-modal-sub-note');
+    const futBalEl = document.getElementById('tp-modal-future-bal');
+
+    if (planBadgeEl) {
+      planBadgeEl.textContent = isAdditional
+        ? 'Additional Signal · Fixed $4.00 Bonus'
+        : `30-Day 2× Plan · +${profitPct.toFixed(2)}% Session`;
+    }
+    if (symEl) symEl.textContent = symbol;
+    if (dirEl) {
+      const isBuy = ['BUY', 'LONG', 'UP'].includes(direction);
+      dirEl.className = `badge ${isBuy ? 'badge-positive' : 'badge-negative'}`;
+      dirEl.textContent = isBuy ? '▲ BUY' : '▼ SELL';
+    }
+    if (rateEl) {
+      rateEl.textContent = isAdditional ? '+$4.00 FIXED' : `+${profitPct.toFixed(2)}%`;
+    }
+    if (subNoteEl) {
+      subNoteEl.textContent = isAdditional
+        ? 'Additional reward settled separately from your 30-day 2× plan cap'
+        : 'Added directly to your Future Trading Balance';
+    }
+    if (futBalEl) {
+      futBalEl.textContent = `$${newFutureBal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+
+    // Re-trigger SVG check draw & sparkle animation cleanly
+    const card = modal.querySelector('.av-tp-modal-card');
+    if (card) {
+      card.style.animation = 'none';
+      void card.offsetWidth;
+      card.style.animation = '';
+    }
+
+    this.openModal('modal-trade-profit');
+
+    if (profitValEl) {
+      const reduceMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduceMotion || profitAmt <= 0 || typeof requestAnimationFrame !== 'function') {
+        profitValEl.textContent = `+$${profitAmt.toFixed(2)} USDT`;
+      } else {
+        const startTs = performance.now();
+        const durationMs = 680;
+        const step = (nowTs) => {
+          const t = Math.min(1, (nowTs - startTs) / durationMs);
+          const eased = 1 - Math.pow(1 - t, 3);
+          profitValEl.textContent = `+$${(profitAmt * eased).toFixed(2)} USDT`;
+          if (t < 1) {
+            requestAnimationFrame(step);
+          } else {
+            profitValEl.textContent = `+$${profitAmt.toFixed(2)} USDT`;
+          }
+        };
+        requestAnimationFrame(step);
+      }
     }
   },
 
@@ -5249,7 +5401,7 @@ const App = {
         if (addRemaining > 0) {
           actionHtml = `
             <button class="btn-primary" style="width: 100%; padding: 9px 14px; font-size: 12px; font-weight: 800; background: #0052FF; color: #FFFFFF; border-radius: 999px; box-shadow: 0 4px 12px rgba(0, 82, 255, 0.25); cursor: pointer;" data-alpha-action="signal:${s.id}" onclick="App.confirmSignalDirectly('${s.id}')">
-              🎁 Confirm Additional Signal
+              🎁 Confirm Trade (Additional)
             </button>
           `;
         } else {
@@ -5280,7 +5432,7 @@ const App = {
       } else {
         actionHtml = `
           <button class="btn-primary" style="width: 100%; padding: 9px 14px; font-size: 12px; font-weight: 800; background: #0052FF; color: #FFFFFF; border-radius: 999px; box-shadow: 0 4px 12px rgba(0, 82, 255, 0.25); cursor: pointer;" data-alpha-action="signal:${s.id}" onclick="App.confirmSignalDirectly('${s.id}')">
-            ⚡ Confirm Signal (+${profitPct}% Profit)
+            ⚡ Confirm Trade (+${profitPct}% Profit)
           </button>
         `;
         timerBadgeHtml = `
@@ -5409,7 +5561,7 @@ const App = {
     if (btn) {
       btn.disabled = true;
       if (!btn.dataset.alphaOriginalText) btn.dataset.alphaOriginalText = btn.textContent.trim();
-      btn.textContent = 'Executing Signal...';
+      btn.textContent = 'Confirming Trade...';
     }
 
     try {
@@ -5420,23 +5572,24 @@ const App = {
       });
 
       if (res.success) {
-        this.toast(res.message || 'Signal executed! Profit automatically added to your balance.', 'success');
+        const execPayload = res.data || {};
         this.closeModal('modal-execute-signal');
         await this.loadBalances();
         await this.loadSignals();
         this.updateHomeHeroBalance();
+        this.showTradeProfitPopup(execPayload, activeSignal);
         this.endAction(actionScope, true);
       } else {
-        this.toast(res.message || 'Signal execution failed', 'error');
+        this.toast(res.message || 'Trade confirmation failed', 'error');
         this.endAction(actionScope, false);
       }
     } catch (err) {
-      this.toast('Failed to execute signal: ' + (err.message || err), 'error');
+      this.toast('Failed to confirm trade: ' + (err.message || err), 'error');
       this.endAction(actionScope, false);
     } finally {
       if (btn) {
         btn.disabled = false;
-        btn.textContent = btn.dataset.alphaOriginalText || 'Confirm Execute';
+        btn.textContent = btn.dataset.alphaOriginalText || '⚡ Confirm Trade';
         delete btn.dataset.alphaOriginalText;
       }
       if (this.state.actionLocks.has(actionScope)) this.endAction(actionScope, false);
@@ -8268,12 +8421,17 @@ const App = {
 
   async loadAdminSignals() {
     this.updateAdminSignalPreview();
-    const res = await this.api('/admin/signals.php');
+    let res = null;
+    try {
+      res = await this.api('/admin/signals.php');
+    } catch (err) {
+      res = { success: false, message: err?.message || 'Unable to load admin signals' };
+    }
     const container = document.getElementById('adm-signals-list');
     if (!container) return;
 
-    const signalsList = (res.success && res.data && Array.isArray(res.data.signals)) ? res.data.signals : [];
-    const history = (res.success && res.data && Array.isArray(res.data.history)) ? res.data.history : [];
+    const signalsList = (res?.success && res.data && Array.isArray(res.data.signals)) ? res.data.signals : [];
+    const history = (res?.success && res.data && Array.isArray(res.data.history)) ? res.data.history : [];
     const activeCount = signalsList.filter(s => s.status === 'PUBLISHED' || s.status === 'ACTIVE').length;
     const schedCount = signalsList.filter(s => s.status === 'SCHEDULED').length;
     const totalPaid = signalsList.reduce((acc, s) => acc + Number(s.total_profit_paid || s.profit_paid || 0), 0);
@@ -8287,11 +8445,6 @@ const App = {
     if (kpiPaidEl) kpiPaidEl.textContent = `$${Number(res?.data?.total_profit_paid ?? totalPaid).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     if (kpiArchEl) kpiArchEl.textContent = String(history.length);
 
-    if (!signalsList.length) {
-      container.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:20px; color:#6B7280;">No dispatched trading signals in history. Broadcast or schedule a new signal above.</td></tr>`;
-      return;
-    }
-
     this.state.adminSignals = signalsList;
 
     const renderSignalLaneCard = (s) => {
@@ -8303,7 +8456,7 @@ const App = {
       const profitPct = (isTesting || isAdditional) ? 0 : Number(s.profit_percentage || 0);
       const statusText = isPublished ? `LIVE • ${duration}m` : (isScheduled ? 'SCHEDULED' : 'EXPIRED');
       const statusCls = isPublished ? 'live' : (isScheduled ? 'scheduled' : 'expired');
-      const start = s.published_at || s.scheduled_at || '';
+      const start = s.published_at_pkt || s.published_at || s.scheduled_at || '';
       const dayLabel = String(s.schedule_day_label || 'HISTORY');
       const esc = v => this.escapeHtml(v ?? '—');
       return `<article class="signal-lane-card ${statusCls}">
@@ -8345,7 +8498,7 @@ const App = {
     const countBadge = document.getElementById('adm-signals-count-badge');
     if (countBadge) countBadge.textContent = `${signalsList.length} Signals`;
 
-    container.innerHTML = signalsList.map(s => {
+    container.innerHTML = signalsList.length ? signalsList.map(s => {
       const isPublished = (s.status === 'PUBLISHED' || s.status === 'ACTIVE');
       const isScheduled = (s.status === 'SCHEDULED');
 
@@ -8408,7 +8561,7 @@ const App = {
           </td>
         </tr>
       `;
-    }).join('');
+    }).join('') : `<tr><td colspan="7" style="text-align:center; padding:20px; color:#6B7280;">No dispatched trading signals in history. Broadcast or schedule a new signal above.</td></tr>`;
 
     const histWrap = document.getElementById('adm-signal-history-wrap');
     if (histWrap) {
@@ -10699,6 +10852,77 @@ const App = {
         } catch (e) {}
       }
     }
+    this.updateDownloadAppModalBuilds(config);
+  },
+
+  updateDownloadAppModalBuilds(config = {}) {
+    const builds = config?.app_builds;
+    if (!builds || typeof builds !== 'object') return;
+    const android = builds.android || {};
+    const ios = builds.ios || {};
+
+    const aTag = document.getElementById('dl-android-status-tag');
+    const aVer = document.getElementById('dl-android-version');
+    const aSize = document.getElementById('dl-android-size');
+    if (aTag && android.version) aTag.textContent = `${android.version} ${android.available === false ? 'Pending' : 'Ready'}`;
+    if (aVer && android.version) aVer.textContent = android.version;
+    if (aSize) aSize.textContent = android.size_label ? `APK (${android.size_label})` : 'Signed APK';
+
+    const iTag = document.getElementById('dl-ios-status-tag');
+    const iVer = document.getElementById('dl-ios-version');
+    const iSize = document.getElementById('dl-ios-size');
+    if (iTag && ios.version) iTag.textContent = `${ios.version} ${ios.available === false ? 'Pending' : 'Ready'}`;
+    if (iVer && ios.version) iVer.textContent = ios.version;
+    if (iSize) iSize.textContent = ios.size_label ? `IPA (${ios.size_label})` : 'Universal IPA';
+  },
+
+  checkAppUpgradeNotice(config = {}) {
+    const notice = config?.app_upgrade_notice;
+    const modal = document.getElementById('modal-app-upgrade');
+    if (!modal) return;
+    if (!notice || notice.active !== true || !notice.notice_id) {
+      if (modal.classList.contains('open')) this.closeModal('modal-app-upgrade');
+      return;
+    }
+
+    const noticeId = String(notice.notice_id);
+    this.state._activeAppUpgradeNoticeId = noticeId;
+    try {
+      if (localStorage.getItem('primex_dismissed_app_upgrade_id') === noticeId) return;
+    } catch (e) {}
+
+    // Avoid colliding if another high-priority modal (tour or profit celebration) is open right now
+    const blockingModalOpen = Boolean(document.querySelector('#modal-onboarding-tour.open, #modal-trade-profit.open'));
+    if (blockingModalOpen) return;
+
+    const builds = config?.app_builds || {};
+    const titleEl = document.getElementById('app-upg-title');
+    const msgEl = document.getElementById('app-upg-message');
+    const verEl = document.getElementById('app-upg-version-pill');
+    const btnAndroid = document.getElementById('app-upg-btn-android');
+    const btnIos = document.getElementById('app-upg-btn-ios');
+    const metaAndroid = document.getElementById('app-upg-android-meta');
+    const metaIos = document.getElementById('app-upg-ios-meta');
+
+    if (titleEl) titleEl.textContent = notice.title || 'Mobile App Update Available';
+    if (msgEl) msgEl.textContent = notice.message || 'An upgraded Android & iPhone package is available to download.';
+    if (verEl) verEl.textContent = notice.version || builds.android?.version || 'Updated';
+
+    const plat = String(notice.platforms || 'both').toLowerCase();
+    if (btnAndroid) btnAndroid.style.display = (plat === 'both' || plat === 'android') ? 'flex' : 'none';
+    if (btnIos) btnIos.style.display = (plat === 'both' || plat === 'ios') ? 'flex' : 'none';
+    if (metaAndroid) metaAndroid.textContent = builds.android?.size_label ? `(${builds.android.version || ''} · ${builds.android.size_label})` : '';
+    if (metaIos) metaIos.textContent = builds.ios?.size_label ? `(${builds.ios.version || ''} · ${builds.ios.size_label})` : '';
+
+    this.openModal('modal-app-upgrade');
+  },
+
+  dismissAppUpgradeModal() {
+    const id = this.state._activeAppUpgradeNoticeId;
+    if (id) {
+      try { localStorage.setItem('primex_dismissed_app_upgrade_id', String(id)); } catch (e) {}
+    }
+    this.closeModal('modal-app-upgrade');
   },
 
   async loadSystemConfig() {
@@ -10708,6 +10932,7 @@ const App = {
       this.writeFastCache('system_config', res.data);
       this.state.isRealMoneyMode = Boolean(res.data.real_money_mode);
       this.applySystemFeatureFlags(res.data);
+      this.checkAppUpgradeNotice(res.data);
       this.updateAppModeUI();
     }
   },

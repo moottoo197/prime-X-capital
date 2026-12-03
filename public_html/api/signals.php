@@ -56,12 +56,7 @@ if ($minute >= 18 * 60) $activeSlot = 1;
 if ($minute >= 20 * 60) $activeSlot = 2;
 if ($minute >= (21 * 60 + 30)) $activeSlot = 3;
 
-$sigRes = $supabase->select('trading_signals', [
-    'select' => 'id,symbol,direction,entry_price_min,entry_price_max,target_price_1,target_price_2,stop_loss,status,duration_minutes,daily_slot,profit_percentage,timezone_label,scheduled_at,published_at,expires_at,created_at',
-    'order' => 'created_at.desc',
-    'limit' => '500'
-]);
-$allSignals = ($sigRes['success'] && is_array($sigRes['data'])) ? $sigRes['data'] : [];
+$allSignals = primex_ensure_daily_and_additional_signals($supabase, false);
 primex_promote_due_signals($supabase, $allSignals);
 foreach ($allSignals as &$dailyDisplaySignal) {
     $sid = (string)($dailyDisplaySignal['id'] ?? '');
@@ -75,157 +70,6 @@ foreach ($allSignals as &$dailyDisplaySignal) {
     }
 }
 unset($dailyDisplaySignal);
-
-$templatesBySlot = [1 => null, 2 => null, 3 => null];
-foreach ($allSignals as $existingSignal) {
-    $existingId = trim((string)($existingSignal['id'] ?? ''));
-    if (strpos($existingId, 'sig_test_') === 0) continue;
-    $slot = (int)($existingSignal['daily_slot'] ?? 0);
-    if (in_array($slot, [1, 2, 3], true) && $templatesBySlot[$slot] === null) {
-        $templatesBySlot[$slot] = $existingSignal;
-    }
-}
-
-$tomorrowDate = (clone $now)->modify('+1 day')->format('Y-m-d');
-$todaySlot3End = (clone $now);
-$todaySlot3End->setTime(21, 30, 0);
-$slot3TemplateDuration = $templatesBySlot[3] ? max(1, (int)($templatesBySlot[3]['duration_minutes'] ?? 15)) : 15;
-$todaySlot3End->modify('+' . $slot3TemplateDuration . ' minutes');
-$dailyCycleFinished = $nowTs >= $todaySlot3End->getTimestamp();
-$ensureDate = $dailyCycleFinished ? $tomorrowDate : $today;
-
-$slotSchedules = [
-    1 => ['hour' => 18, 'minute' => 0,  'prefix' => 'sig_daily_', 'pct' => 1.67],
-    2 => ['hour' => 20, 'minute' => 0,  'prefix' => 'sig_daily_', 'pct' => 1.67],
-    3 => ['hour' => 21, 'minute' => 30, 'prefix' => 'sig_add_',   'pct' => 0.0],
-];
-
-foreach ($slotSchedules as $ensureSlot => $cfg) {
-    $sessionStart = new DateTime($ensureDate . sprintf(' %02d:%02d:00', $cfg['hour'], $cfg['minute']), $tz);
-    $foundForDay = false;
-    $foundIndex = null;
-    $canonicalId = $cfg['prefix'] . $sessionStart->format('Ymd') . '_' . $ensureSlot;
-
-    foreach ($allSignals as $idx => $existingSignal) {
-        $existingId = (string)($existingSignal['id'] ?? '');
-        if ($existingId === $canonicalId) {
-            $foundForDay = true;
-            $foundIndex = $idx;
-            break;
-        }
-    }
-
-    if (!$foundForDay) {
-        foreach ($allSignals as $idx => $existingSignal) {
-            if ((int)($existingSignal['daily_slot'] ?? 0) !== $ensureSlot) continue;
-            $candidate = (string)($existingSignal['scheduled_at'] ?? $existingSignal['published_at'] ?? '');
-            if ($candidate === '') continue;
-            try {
-                $candidateUtc = new DateTime($candidate, new DateTimeZone('UTC'));
-                $candidateUtc->setTimezone($tz);
-                if ($candidateUtc->format('Y-m-d H:i') === $sessionStart->format('Y-m-d H:i')) {
-                    $foundForDay = true;
-                    $foundIndex = $idx;
-                    break;
-                }
-            } catch (Throwable $e) {}
-        }
-    }
-
-    $template = $templatesBySlot[$ensureSlot] ?? ($templatesBySlot[1] ?? $templatesBySlot[2]);
-    if ($template === null) {
-        $template = [
-            'symbol' => $ensureSlot === 3 ? 'ETH/USDT' : 'BTC/USDT',
-            'direction' => 'BUY',
-            'entry_price_min' => 0,
-            'entry_price_max' => 0,
-            'target_price_1' => 0,
-            'target_price_2' => 0,
-            'stop_loss' => 0,
-            'profit_percentage' => $cfg['pct'],
-            'duration_minutes' => 15,
-        ];
-    }
-
-    $templateDuration = max(1, (int)($template['duration_minutes'] ?? 15));
-    $sessionEnd = (clone $sessionStart)->modify('+' . $templateDuration . ' minutes');
-    $isLiveNow = ($ensureDate === $today && $nowTs >= $sessionStart->getTimestamp() && $nowTs < $sessionEnd->getTimestamp());
-
-    if (!$foundForDay && $ensureDate === $today && $nowTs >= $sessionEnd->getTimestamp()) {
-        continue;
-    }
-
-    if (!$foundForDay) {
-        $utcStart = (clone $sessionStart)->setTimezone(new DateTimeZone('UTC'));
-        $utcEnd = (clone $sessionEnd)->setTimezone(new DateTimeZone('UTC'));
-        $payload = [
-            'id' => $canonicalId,
-            'symbol' => $template['symbol'] ?? 'BTC/USDT',
-            'direction' => $template['direction'] ?? 'BUY',
-            'entry_price_min' => (float)($template['entry_price_min'] ?? 0),
-            'entry_price_max' => (float)($template['entry_price_max'] ?? 0),
-            'target_price_1' => (float)($template['target_price_1'] ?? 0),
-            'target_price_2' => (float)($template['target_price_2'] ?? 0),
-            'stop_loss' => (float)($template['stop_loss'] ?? 0),
-            'status' => $isLiveNow ? 'PUBLISHED' : 'SCHEDULED',
-            'duration_minutes' => $templateDuration,
-            'daily_slot' => $ensureSlot,
-            'profit_percentage' => $cfg['pct'],
-            'timezone_label' => 'GLOBAL — ALL COUNTRIES (PKT)',
-            'scheduled_at' => $utcStart->format('Y-m-d H:i:sP'),
-            'published_at' => $utcStart->format('Y-m-d H:i:sP'),
-            'expires_at' => $utcEnd->format('Y-m-d H:i:sP'),
-            'created_at' => gmdate('Y-m-d H:i:s')
-        ];
-        if ($ensureSlot === 3) {
-            $payload['is_additional'] = true;
-            $payload['reward_usdt'] = 4.00;
-        }
-        $createDaily = $supabase->insert('trading_signals', [$payload]);
-        if ($createDaily['success']) $allSignals[] = $payload;
-    } else {
-        $existing = $allSignals[$foundIndex] ?? null;
-        if ($existing && $ensureDate === $today) {
-            $existingStatus = strtoupper((string)($existing['status'] ?? ''));
-            $storedStart = (string)($existing['scheduled_at'] ?? $existing['published_at'] ?? '');
-            $storedStartMismatch = false;
-            if ($storedStart !== '') {
-                try {
-                    $storedStartDt = new DateTime($storedStart, new DateTimeZone('UTC'));
-                    $storedStartMismatch = abs($storedStartDt->getTimestamp() - $sessionStart->getTimestamp()) > 60;
-                } catch (Throwable $e) {
-                    $storedStartMismatch = true;
-                }
-            }
-            $storedExpires = (string)($existing['expires_at'] ?? '');
-            $storedExpired = false;
-            if ($storedExpires !== '') {
-                try { $storedExpired = (new DateTime($storedExpires, new DateTimeZone('UTC')))->getTimestamp() <= $nowTs; } catch (Throwable $e) {}
-            }
-            $withinOrBeforeSession = $nowTs < $sessionEnd->getTimestamp();
-            if ($withinOrBeforeSession && ($storedStartMismatch || $existingStatus === 'EXPIRED' || $storedExpired || $existingStatus === 'CANCELLED')) {
-                $utcStart = (clone $sessionStart)->setTimezone(new DateTimeZone('UTC'));
-                $utcEnd = (clone $sessionEnd)->setTimezone(new DateTimeZone('UTC'));
-                $repair = [
-                    'status' => $isLiveNow ? 'PUBLISHED' : 'SCHEDULED',
-                    'duration_minutes' => $templateDuration,
-                    'profit_percentage' => $cfg['pct'],
-                    'scheduled_at' => $utcStart->format('Y-m-d H:i:sP'),
-                    'published_at' => $utcStart->format('Y-m-d H:i:sP'),
-                    'expires_at' => $utcEnd->format('Y-m-d H:i:sP'),
-                    'timezone_label' => 'GLOBAL — ALL COUNTRIES (PKT)'
-                ];
-                $repairRes = $supabase->update('trading_signals', $repair, ['id' => 'eq.' . (string)$existing['id']]);
-                if ($repairRes['success']) {
-                    $allSignals[$foundIndex] = array_merge($existing, $repair);
-                }
-            } elseif ($isLiveNow && $existingStatus === 'SCHEDULED') {
-                $supabase->update('trading_signals', ['status' => 'PUBLISHED'], ['id' => 'eq.' . (string)$existing['id']]);
-                $allSignals[$foundIndex]['status'] = 'PUBLISHED';
-            }
-        }
-    }
-}
 
 $executedMap = [];
 $userExecutions = [];
@@ -316,12 +160,12 @@ foreach ($allSignals as $s) {
         if ($storedStart !== '') {
             try {
                 $storedStartDt = new DateTime($storedStart, new DateTimeZone('UTC'));
-                if ($storedStartDt->getTimestamp() !== $sessionStart->getTimestamp()) continue;
+                if (abs($storedStartDt->getTimestamp() - $sessionStart->getTimestamp()) > 60) continue;
                 $published = $storedStartDt;
             } catch (Throwable $e) {
                 continue;
             }
-        } elseif (strpos($sigId, 'sig_daily_' . $today . '_') !== 0 && strpos($sigId, 'sig_add_' . $today . '_') !== 0) {
+        } elseif (strpos($sigId, 'sig_daily_' . str_replace('-', '', $today) . '_') !== 0 && strpos($sigId, 'sig_add_' . str_replace('-', '', $today) . '_') !== 0) {
             continue;
         } else {
             $published = clone $sessionStart;

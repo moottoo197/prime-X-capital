@@ -295,6 +295,84 @@ if ($currentUser === null) {
     exit();
 }
 
+$consolePage = strtolower(trim((string)($_POST['console_page'] ?? $_GET['page'] ?? '')));
+if ($consolePage === '') {
+    if (isset($_GET['data_tab']) || isset($_POST['data_tab'])) {
+        $consolePage = 'data';
+    } elseif (isset($_GET['smtp_range']) || isset($_GET['smtp_purpose']) || isset($_GET['smtp_status'])) {
+        $consolePage = 'analytics';
+    } else {
+        $consolePage = 'smtp';
+    }
+}
+if (!in_array($consolePage, ['smtp', 'analytics', 'apps', 'features', 'data'], true)) {
+    $consolePage = 'smtp';
+}
+
+function primex_console_parse_ini_bytes(string $val): int {
+    $val = trim($val);
+    if ($val === '') return 0;
+    $last = strtolower($val[strlen($val) - 1]);
+    $num = (int)$val;
+    switch ($last) {
+        case 'g': $num *= 1024;
+        case 'm': $num *= 1024;
+        case 'k': $num *= 1024;
+    }
+    return $num;
+}
+
+function primex_console_format_bytes(int $bytes): string {
+    if ($bytes >= 1048576) return number_format($bytes / 1048576, 2) . ' MB';
+    if ($bytes >= 1024) return number_format($bytes / 1024, 1) . ' KB';
+    return $bytes . ' B';
+}
+
+function primex_console_inspect_mobile_builds(array $savedMeta = []): array {
+    $dlDir = __DIR__ . '/downloads';
+    $androidPrimary = $dlDir . '/PRIME-X-CAPITAL-Android.apk';
+    $androidLegacy = $dlDir . '/Alphavest-Android.apk';
+    $androidFile = is_file($androidPrimary) ? $androidPrimary : (is_file($androidLegacy) ? $androidLegacy : $androidPrimary);
+    $iosFile = $dlDir . '/PRIME-X-CAPITAL-iOS.ipa';
+
+    $aMeta = is_array($savedMeta['android'] ?? null) ? $savedMeta['android'] : [];
+    $iMeta = is_array($savedMeta['ios'] ?? null) ? $savedMeta['ios'] : [];
+
+    $aExists = is_file($androidFile) && is_readable($androidFile);
+    $aSize = $aExists ? (int)filesize($androidFile) : 0;
+    $aMtime = $aExists ? gmdate('Y-m-d H:i:s', (int)filemtime($androidFile)) : '';
+
+    $iExists = is_file($iosFile) && is_readable($iosFile);
+    $iSize = $iExists ? (int)filesize($iosFile) : 0;
+    $iMtime = $iExists ? gmdate('Y-m-d H:i:s', (int)filemtime($iosFile)) : '';
+
+    return [
+        'downloads_dir_writable' => (is_dir($dlDir) && is_writable($dlDir)),
+        'android' => [
+            'exists' => $aExists,
+            'filename' => basename($androidFile),
+            'size_bytes' => $aSize,
+            'size_label' => $aExists ? primex_console_format_bytes($aSize) : 'Not Uploaded',
+            'version' => trim((string)($aMeta['version'] ?? '')) !== '' ? trim((string)$aMeta['version']) : 'v3.4.1',
+            'sha256' => trim((string)($aMeta['sha256'] ?? '')),
+            'updated_at' => trim((string)($aMeta['updated_at'] ?? '')) !== '' ? trim((string)$aMeta['updated_at']) : $aMtime,
+            'updated_by' => trim((string)($aMeta['updated_by'] ?? '')),
+            'original_name' => trim((string)($aMeta['original_name'] ?? '')),
+        ],
+        'ios' => [
+            'exists' => $iExists,
+            'filename' => basename($iosFile),
+            'size_bytes' => $iSize,
+            'size_label' => $iExists ? primex_console_format_bytes($iSize) : 'Not Uploaded',
+            'version' => trim((string)($iMeta['version'] ?? '')) !== '' ? trim((string)$iMeta['version']) : 'v3.4.1',
+            'sha256' => trim((string)($iMeta['sha256'] ?? '')),
+            'updated_at' => trim((string)($iMeta['updated_at'] ?? '')) !== '' ? trim((string)$iMeta['updated_at']) : $iMtime,
+            'updated_by' => trim((string)($iMeta['updated_by'] ?? '')),
+            'original_name' => trim((string)($iMeta['original_name'] ?? '')),
+        ],
+    ];
+}
+
 // Authenticated Administrator Actions
 $flashOk = '';
 $flashErr = '';
@@ -318,13 +396,15 @@ $loadAllSettings = static function () use ($supabase): array {
         'SMTP_PASS'                => $envPass,
         'SMTP_FROM'                => $envFrom,
         'SMTP_FROM_NAME'           => $envName,
+        'APP_MOBILE_BUILDS_META'   => '{}',
+        'APP_UPGRADE_NOTICE'       => '{}',
         'APP_URL'                  => function_exists('primex_app_url') ? primex_app_url() : 'https://prime-x-capital.com',
         '_env_smtp_configured'     => ($envPass !== '' && $envUser !== '') ? '1' : '0',
     ];
 
     if ($supabase->isConfigured()) {
         $res = $supabase->select('system_settings', [
-            'setting_key' => 'in.(FEATURE_LANGUAGE_ENABLED,MAINTENANCE_MODE,SMTP_HOST,SMTP_PORT,SMTP_ENCRYPTION,SMTP_USER,SMTP_USERNAME,SMTP_PASS,SMTP_PASSWORD,SMTP_FROM,MAIL_FROM_ADDRESS,SMTP_FROM_NAME,MAIL_FROM_NAME)'
+            'setting_key' => 'in.(FEATURE_LANGUAGE_ENABLED,MAINTENANCE_MODE,SMTP_HOST,SMTP_PORT,SMTP_ENCRYPTION,SMTP_USER,SMTP_USERNAME,SMTP_PASS,SMTP_PASSWORD,SMTP_FROM,MAIL_FROM_ADDRESS,SMTP_FROM_NAME,MAIL_FROM_NAME,APP_MOBILE_BUILDS_META,APP_UPGRADE_NOTICE)'
         ]);
         if (!empty($res['success']) && is_array($res['data'])) {
             $aliasMap = [
@@ -340,7 +420,7 @@ $loadAllSettings = static function () use ($supabase): array {
                 if ($k === '' || !isset($map[$k])) {
                     continue;
                 }
-                if (in_array($k, ['FEATURE_LANGUAGE_ENABLED', 'MAINTENANCE_MODE'], true)) {
+                if (in_array($k, ['FEATURE_LANGUAGE_ENABLED', 'MAINTENANCE_MODE', 'APP_MOBILE_BUILDS_META', 'APP_UPGRADE_NOTICE'], true)) {
                     $map[$k] = $v;
                 } elseif (trim($v) !== '' && !primex_is_placeholder_secret($v)) {
                     $map[$k] = $v;
@@ -356,7 +436,10 @@ $loadAllSettings = static function () use ($supabase): array {
 };
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-    if (!primex_console_verify_csrf($csrfCookie)) {
+    $contentLength = (int)($_SERVER['CONTENT_LENGTH'] ?? 0);
+    if ($contentLength > 0 && empty($_POST) && empty($_FILES)) {
+        $flashErr = 'Uploaded package exceeded server PHP post_max_size (' . (ini_get('post_max_size') ?: 'limit') . '). Increase post_max_size / upload_max_filesize in Hostinger PHP settings or upload a smaller binary.';
+    } elseif (!primex_console_verify_csrf($csrfCookie)) {
         $flashErr = 'Security token validation failed. Please refresh and submit again.';
     } elseif (!$supabase->isConfigured()) {
         $flashErr = 'Supabase backend is not configured.';
@@ -574,6 +657,206 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             } else {
                 $flashErr = (string)($res['error'] ?? 'Unable to delete record.');
             }
+        } elseif ($action === 'upload_mobile_package') {
+            $consolePage = 'apps';
+            $platform = strtolower(trim((string)($_POST['platform'] ?? '')));
+            $versionInput = trim((string)($_POST['version_label'] ?? ''));
+            if (!in_array($platform, ['android', 'ios'], true)) {
+                $flashErr = 'Invalid mobile package platform selected.';
+            } elseif (!isset($_FILES['package_file']) || !is_array($_FILES['package_file'])) {
+                $flashErr = 'Please select an ' . ($platform === 'android' ? '.apk' : '.ipa') . ' file to upload.';
+            } else {
+                $file = $_FILES['package_file'];
+                $errCode = (int)($file['error'] ?? UPLOAD_ERR_NO_FILE);
+                if ($errCode !== UPLOAD_ERR_OK) {
+                    $errMap = [
+                        UPLOAD_ERR_INI_SIZE   => 'File exceeded PHP upload_max_filesize (' . (ini_get('upload_max_filesize') ?: 'limit') . ').',
+                        UPLOAD_ERR_FORM_SIZE  => 'File exceeded form upload size limit.',
+                        UPLOAD_ERR_PARTIAL    => 'Upload was interrupted before completion. Please try again.',
+                        UPLOAD_ERR_NO_FILE    => 'Please choose a package file before clicking Upload.',
+                        UPLOAD_ERR_NO_TMP_DIR => 'Server temporary upload folder is unavailable.',
+                        UPLOAD_ERR_CANT_WRITE => 'Server could not write temporary uploaded file.',
+                    ];
+                    $flashErr = $errMap[$errCode] ?? ('Upload failed with server error code ' . $errCode . '.');
+                } else {
+                    $tmpPath = (string)($file['tmp_name'] ?? '');
+                    $origName = basename((string)($file['name'] ?? ''));
+                    $ext = strtolower((string)pathinfo($origName, PATHINFO_EXTENSION));
+                    $expectedExt = $platform === 'android' ? 'apk' : 'ipa';
+
+                    if ($tmpPath === '' || !is_uploaded_file($tmpPath)) {
+                        $flashErr = 'Invalid upload stream detected.';
+                    } elseif ($ext !== $expectedExt) {
+                        $flashErr = 'Invalid file extension. ' . strtoupper($platform) . ' uploads require a .' . $expectedExt . ' file.';
+                    } else {
+                        $sizeBytes = (int)@filesize($tmpPath);
+                        $fh = @fopen($tmpPath, 'rb');
+                        $magic = $fh ? (string)@fread($fh, 4) : '';
+                        if ($fh) @fclose($fh);
+
+                        // Standard Android .apk and Apple .ipa packages are signed ZIP containers starting with PK header
+                        $isZipContainer = (strlen($magic) >= 2 && substr($magic, 0, 2) === 'PK');
+                        if ($sizeBytes < 128) {
+                            $flashErr = 'Uploaded package is empty or corrupted.';
+                        } elseif (!$isZipContainer) {
+                            $flashErr = 'Invalid .' . $expectedExt . ' archive signature. Upload a genuine .' . $expectedExt . ' package.';
+                        } else {
+                            $dlBase = __DIR__ . '/downloads';
+                            if (!is_dir($dlBase)) {
+                                @mkdir($dlBase, 0755, true);
+                            }
+                            $resolvedDlDir = realpath($dlBase);
+                            if ($resolvedDlDir === false || !is_dir($resolvedDlDir)) {
+                                $flashErr = 'Hostinger /downloads directory does not exist and could not be initialized.';
+                            } else {
+                                $targetName = $platform === 'android' ? 'PRIME-X-CAPITAL-Android.apk' : 'PRIME-X-CAPITAL-iOS.ipa';
+                                $destPath = $resolvedDlDir . DIRECTORY_SEPARATOR . $targetName;
+                                if (dirname($destPath) !== $resolvedDlDir) {
+                                    $flashErr = 'Invalid target directory resolved.';
+                                } else {
+                                    $tmpDest = $resolvedDlDir . DIRECTORY_SEPARATOR . '.' . $targetName . '.tmp_' . bin2hex(random_bytes(4));
+                                    $moved = @move_uploaded_file($tmpPath, $tmpDest);
+                                    if (!$moved) {
+                                        $moved = @copy($tmpPath, $tmpDest);
+                                    }
+                                    if (!$moved || !is_file($tmpDest)) {
+                                        @unlink($tmpDest);
+                                        $flashErr = 'Unable to write package to /downloads/' . $targetName . '. Verify folder permissions (0755).';
+                                    } else {
+                                        @chmod($tmpDest, 0644);
+                                        if (!@rename($tmpDest, $destPath)) {
+                                            @unlink($tmpDest);
+                                            $flashErr = 'Failed to atomically replace /downloads/' . $targetName . '.';
+                                        } else {
+                                            if ($platform === 'android') {
+                                                $legacyApk = $resolvedDlDir . DIRECTORY_SEPARATOR . 'Alphavest-Android.apk';
+                                                if (is_file($legacyApk)) {
+                                                    @copy($destPath, $legacyApk);
+                                                    @chmod($legacyApk, 0644);
+                                                }
+                                            }
+                                            $sha256 = @hash_file('sha256', $destPath) ?: '';
+                                            $finalBytes = (int)(@filesize($destPath) ?: $sizeBytes);
+
+                                            $existingCfg = $loadAllSettings();
+                                            $savedMeta = json_decode((string)($existingCfg['APP_MOBILE_BUILDS_META'] ?? '{}'), true);
+                                            if (!is_array($savedMeta)) $savedMeta = [];
+                                            $cleanVer = preg_replace('/[^A-Za-z0-9.\-_+]/', '', $versionInput);
+                                            if ($cleanVer === '') {
+                                                $cleanVer = trim((string)($savedMeta[$platform]['version'] ?? 'v3.4.2'));
+                                            } elseif (!preg_match('/^v/i', $cleanVer)) {
+                                                $cleanVer = 'v' . $cleanVer;
+                                            }
+
+                                            $savedMeta[$platform] = [
+                                                'version'       => $cleanVer,
+                                                'size_bytes'    => $finalBytes,
+                                                'sha256'        => $sha256,
+                                                'original_name' => substr($origName, 0, 120),
+                                                'updated_at'    => $now,
+                                                'updated_by'    => $adminEmail,
+                                            ];
+
+                                            $upMeta = $supabase->upsert('system_settings', [[
+                                                'setting_key'   => 'APP_MOBILE_BUILDS_META',
+                                                'setting_value' => json_encode($savedMeta, JSON_UNESCAPED_SLASHES),
+                                                'description'   => 'Metadata for Android APK and iOS IPA packages in /downloads/',
+                                                'updated_at'    => $now,
+                                            ]], 'setting_key');
+
+                                            if (empty($upMeta['success'])) {
+                                                $flashOk = strtoupper($platform) . ' package (' . $targetName . ', ' . primex_console_format_bytes($finalBytes) . ') uploaded to Hostinger /downloads/, though metadata sync returned a warning.';
+                                            } else {
+                                                $flashOk = strtoupper($platform) . ' package uploaded directly to Hostinger /downloads/' . $targetName . ' (' . primex_console_format_bytes($finalBytes) . ', ' . $cleanVer . '). Website users will NOT see an upgrade alert until you send one below.';
+                                            }
+                                            primex_record_log('ADMIN', 'CONSOLE_MOBILE_APP_UPLOADED', 'Uploaded mobile app package via /console', [
+                                                'platform'   => $platform,
+                                                'filename'   => $targetName,
+                                                'version'    => $cleanVer,
+                                                'size_bytes' => $finalBytes,
+                                                'sha256'     => substr($sha256, 0, 16),
+                                            ], 'INFO', $adminId, $adminEmail);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } elseif ($action === 'send_app_upgrade_notice') {
+            $consolePage = 'apps';
+            $platforms = strtolower(trim((string)($_POST['notice_platforms'] ?? 'both')));
+            if (!in_array($platforms, ['both', 'android', 'ios'], true)) {
+                $platforms = 'both';
+            }
+            $existingCfg = $loadAllSettings();
+            $savedMeta = json_decode((string)($existingCfg['APP_MOBILE_BUILDS_META'] ?? '{}'), true);
+            $buildsInfo = primex_console_inspect_mobile_builds(is_array($savedMeta) ? $savedMeta : []);
+            $defaultVer = $platforms === 'ios' ? ($buildsInfo['ios']['version'] ?? 'v3.4.2') : ($buildsInfo['android']['version'] ?? 'v3.4.2');
+
+            $noticeVer = trim((string)($_POST['notice_version'] ?? ''));
+            $noticeVer = preg_replace('/[^A-Za-z0-9.\-_+ ]/', '', $noticeVer);
+            if ($noticeVer === '') $noticeVer = $defaultVer;
+
+            $noticeTitle = trim((string)($_POST['notice_title'] ?? ''));
+            if ($noticeTitle === '') {
+                $noticeTitle = $platforms === 'android'
+                    ? 'Android App Update Available'
+                    : ($platforms === 'ios' ? 'iPhone App Update Available' : 'Mobile App Update Available');
+            }
+            $noticeMsg = trim((string)($_POST['notice_message'] ?? ''));
+            if ($noticeMsg === '') {
+                $noticeMsg = 'A newer version of the Prime X Capital mobile app is ready with security and live signal performance improvements. Update now to stay on the latest build.';
+            }
+
+            $payload = [
+                'active'    => true,
+                'notice_id' => 'upg_' . gmdate('YmdHis') . '_' . bin2hex(random_bytes(4)),
+                'platforms' => $platforms,
+                'version'   => substr($noticeVer, 0, 32),
+                'title'     => substr($noticeTitle, 0, 120),
+                'message'   => substr($noticeMsg, 0, 500),
+                'sent_at'   => $now,
+                'sent_by'   => $adminEmail,
+            ];
+            $up = $supabase->upsert('system_settings', [[
+                'setting_key'   => 'APP_UPGRADE_NOTICE',
+                'setting_value' => json_encode($payload, JSON_UNESCAPED_SLASHES),
+                'description'   => 'Console-triggered Android/iPhone upgrade prompt shown on the website',
+                'updated_at'    => $now,
+            ]], 'setting_key');
+
+            if (!empty($up['success'])) {
+                $flashOk = 'Upgrade notification broadcast is now LIVE on the website for ' . strtoupper($platforms) . ' users (' . $payload['version'] . ').';
+                primex_record_log('ADMIN', 'CONSOLE_APP_UPGRADE_NOTIFIED', 'Broadcast mobile app upgrade notice via /console', [
+                    'notice_id' => $payload['notice_id'],
+                    'platforms' => $platforms,
+                    'version'   => $payload['version'],
+                ], 'INFO', $adminId, $adminEmail);
+            } else {
+                $flashErr = 'Unable to activate upgrade notification: ' . ($up['message'] ?? 'Database error');
+            }
+        } elseif ($action === 'clear_app_upgrade_notice') {
+            $consolePage = 'apps';
+            $payload = [
+                'active'     => false,
+                'cleared_at' => $now,
+                'cleared_by' => $adminEmail,
+            ];
+            $up = $supabase->upsert('system_settings', [[
+                'setting_key'   => 'APP_UPGRADE_NOTICE',
+                'setting_value' => json_encode($payload, JSON_UNESCAPED_SLASHES),
+                'description'   => 'Cleared console app upgrade alert',
+                'updated_at'    => $now,
+            ]], 'setting_key');
+
+            if (!empty($up['success'])) {
+                $flashOk = 'Website app upgrade notification has been cleared and hidden for all visitors.';
+                primex_record_log('ADMIN', 'CONSOLE_APP_UPGRADE_CLEARED', 'Cleared website app upgrade notice via /console', [], 'INFO', $adminId, $adminEmail);
+            } else {
+                $flashErr = 'Unable to clear upgrade notification: ' . ($up['message'] ?? 'Database error');
+            }
         }
     }
 }
@@ -583,6 +866,12 @@ $langOn = ($cfg['FEATURE_LANGUAGE_ENABLED'] !== '0');
 $maintOn = ($cfg['MAINTENANCE_MODE'] === '1');
 $hasSmtpPass = ($cfg['SMTP_PASS'] !== '');
 $envSynced = ($cfg['_env_smtp_configured'] === '1');
+
+$savedBuildsMeta = json_decode((string)($cfg['APP_MOBILE_BUILDS_META'] ?? '{}'), true);
+$mobileBuilds = primex_console_inspect_mobile_builds(is_array($savedBuildsMeta) ? $savedBuildsMeta : []);
+$upgradeNotice = json_decode((string)($cfg['APP_UPGRADE_NOTICE'] ?? '{}'), true);
+if (!is_array($upgradeNotice)) $upgradeNotice = [];
+$upgradeNoticeActive = !empty($upgradeNotice['active']) && !empty($upgradeNotice['notice_id']);
 
 $smtpRange = strtolower(trim((string)($_GET['smtp_range'] ?? 'all')));
 if (!in_array($smtpRange, ['all', '24h', '7d', '30d'], true)) {
@@ -612,7 +901,10 @@ if ($inspectUserId !== '' && !primex_console_valid_id($inspectUserId)) {
     $inspectUserId = '';
 }
 $userQuery = trim((string)($_POST['user_q'] ?? $_GET['user_q'] ?? ''));
-$dataBrowser = primex_console_load_data_browser($supabase, $dataTab, $inspectUserId, $userQuery);
+$needDataBrowser = in_array($consolePage, ['smtp', 'data'], true);
+$dataBrowser = $needDataBrowser
+    ? primex_console_load_data_browser($supabase, $consolePage === 'data' ? $dataTab : 'overview', $consolePage === 'data' ? $inspectUserId : '', $consolePage === 'data' ? $userQuery : '')
+    : ['counts' => [], 'inspected' => null];
 $dbCounts = $dataBrowser['counts'] ?? [];
 $inspectedUser = $dataBrowser['inspected'] ?? null;
 
@@ -962,6 +1254,64 @@ foreach ($storeFootprint as $sf) {
     }
     .table-search:focus{border-color:var(--accent);background:#FFF}
 
+    /* Sub-page Navigation Bar */
+    .console-subnav{
+      display:flex;align-items:center;gap:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;
+      padding:8px 10px;margin:0 0 18px;background:var(--card);border:1px solid var(--border);border-radius:16px;
+    }
+    .subnav-pill{
+      display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 15px;border-radius:11px;
+      font-size:13px;font-weight:700;color:var(--text-sec);text-decoration:none;white-space:nowrap;flex-shrink:0;
+      border:1px solid transparent;transition:all .15s ease;
+    }
+    .subnav-pill:hover{background:var(--surface);color:var(--text);border-color:var(--border)}
+    .subnav-pill.active{background:var(--accent);color:#FFFFFF;border-color:var(--accent);box-shadow:0 6px 16px rgba(37,99,235,.18)}
+    .subnav-badge{
+      display:inline-flex;align-items:center;justify-content:center;padding:2px 7px;border-radius:999px;
+      font-size:10.5px;font-weight:800;background:rgba(15,23,42,.08);color:inherit;
+    }
+    .subnav-pill.active .subnav-badge{background:rgba(255,255,255,.22);color:#FFFFFF}
+
+    /* Module Launcher Grid on Default SMTP View */
+    .module-dir-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:20px}
+    .module-tile{
+      background:var(--card);border:1px solid var(--border);border-radius:18px;padding:20px;
+      display:flex;flex-direction:column;justify-content:space-between;gap:14px;
+      transition:border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+      animation:fadeSlideUp .38s cubic-bezier(.16,1,.3,1) both;
+    }
+    .module-tile:hover{border-color:#93C5FD;box-shadow:0 12px 28px rgba(15,23,42,.06);transform:translateY(-1px)}
+    .module-tile-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+    .module-icon{
+      width:42px;height:42px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;
+      background:var(--accent-soft);color:var(--accent);font-size:18px;font-weight:800;flex-shrink:0;
+    }
+    .module-tile h3{margin:0 0 4px;font-size:15.5px;font-weight:800;color:var(--text)}
+    .module-tile p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.5}
+    .module-tile-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:12px;border-top:1px solid var(--border);flex-wrap:wrap}
+
+    /* Mobile Packages (APK / IPA) & App Upgrade Broadcast */
+    .pkg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-bottom:18px}
+    .pkg-card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:20px;animation:fadeSlideUp .38s cubic-bezier(.16,1,.3,1) both}
+    .pkg-meta-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+    .pkg-meta-box{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:10px 11px}
+    .pkg-meta-k{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+    .pkg-meta-v{font-size:13px;font-weight:800;color:var(--text);margin-top:3px;word-break:break-all}
+    .file-drop-input{
+      width:100%;padding:12px;border:1.5px dashed var(--border-strong);border-radius:12px;
+      background:var(--surface);font-size:13px;font-family:inherit;color:var(--text-sec);cursor:pointer;
+    }
+    .file-drop-input:hover{border-color:var(--accent);background:#FFFFFF}
+    .upgrade-hero{
+      background:linear-gradient(135deg,#EFF6FF 0%,#FFFFFF 68%);
+      border:1px solid #BFDBFE;border-radius:18px;padding:22px;margin-bottom:18px;
+    }
+    .upgrade-active-box{
+      background:linear-gradient(135deg,#ECFDF5 0%,#FFFFFF 68%);
+      border:1px solid #A7F3D0;border-radius:14px;padding:15px 17px;margin-bottom:16px;
+      display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+    }
+
     @keyframes fadeSlideUp{
       from{opacity:0;transform:translateY(8px)}
       to{opacity:1;transform:translateY(0)}
@@ -970,12 +1320,12 @@ foreach ($storeFootprint as $sf) {
       from{width:0}
     }
     @media (prefers-reduced-motion:reduce){
-      .stat-card,.card,.kpi-card,.pbar-sent,.pbar-fail,.fp-bar-fill{animation:none!important}
+      .stat-card,.card,.kpi-card,.pbar-sent,.pbar-fail,.fp-bar-fill,.module-tile,.pkg-card{animation:none!important;transition:none!important}
       .gauge-progress{transition:none!important}
     }
 
     @media (max-width:1024px){
-      .config-grid,.analytics-grid,.viz-split,.sub-panel-grid{grid-template-columns:1fr}
+      .config-grid,.analytics-grid,.viz-split,.sub-panel-grid,.pkg-grid,.module-dir-grid{grid-template-columns:1fr}
       .kpi-grid,.purge-grid,.footprint-bars{grid-template-columns:repeat(2,minmax(0,1fr))}
     }
     @media (max-width:760px){
@@ -983,9 +1333,9 @@ foreach ($storeFootprint as $sf) {
       .top-actions{width:100%;overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch;padding-bottom:2px}
       .top-actions .btn{flex-shrink:0;min-height:40px}
       .wrap{padding:14px 12px 40px}
-      .status-strip,.form-grid{grid-template-columns:1fr}
+      .status-strip,.form-grid,.pkg-meta-grid{grid-template-columns:1fr}
       .kpi-grid,.purge-grid,.footprint-bars{grid-template-columns:1fr 1fr;gap:10px}
-      .card,.danger-hero,.footprint-card,.inspector-box{padding:15px}
+      .card,.danger-hero,.footprint-card,.inspector-box,.pkg-card,.module-tile,.upgrade-hero{padding:15px}
       .filter-bar{width:100%}
       .filter-bar select,.filter-bar input[type=text],.filter-bar button,.filter-bar a{width:100%}
       .danger-confirm-form{width:100%}
@@ -1025,8 +1375,6 @@ foreach ($storeFootprint as $sf) {
         </div>
       </div>
       <div class="top-actions">
-        <a class="btn btn-soft" href="#smtp-analytics">SMTP Telemetry</a>
-        <a class="btn btn-soft" href="#data-control">Data Control</a>
         <a class="btn" href="/logs">Logs</a>
         <a class="btn btn-primary" href="/?view=admin">Admin Panel</a>
         <a class="btn" href="/">Website</a>
@@ -1035,6 +1383,31 @@ foreach ($storeFootprint as $sf) {
   </header>
 
   <main class="wrap">
+    <nav class="console-subnav" aria-label="Console Module Pages">
+      <a class="subnav-pill <?= $consolePage === 'smtp' ? 'active' : '' ?>" href="/console?page=smtp">
+        <span>SMTP Configuration</span>
+        <span class="subnav-badge"><?= $hasSmtpPass ? 'Ready' : 'Setup' ?></span>
+      </a>
+      <a class="subnav-pill <?= $consolePage === 'analytics' ? 'active' : '' ?>" href="/console?page=analytics">
+        <span>SMTP Analytics</span>
+        <span class="subnav-badge mono"><?= number_format($sentTotal) ?></span>
+      </a>
+      <a class="subnav-pill <?= $consolePage === 'apps' ? 'active' : '' ?>" href="/console?page=apps">
+        <span>Mobile Apps (APK / IPA)</span>
+        <span class="subnav-badge"><?= $upgradeNoticeActive ? 'Alert Live' : 'Packages' ?></span>
+      </a>
+      <a class="subnav-pill <?= $consolePage === 'features' ? 'active' : '' ?>" href="/console?page=features">
+        <span>Feature Controls</span>
+        <span class="subnav-badge"><?= $langOn ? 'Lang ON' : 'Lang OFF' ?></span>
+      </a>
+      <a class="subnav-pill <?= $consolePage === 'data' ? 'active' : '' ?>" href="/console?page=data">
+        <span>Data Control Center</span>
+        <?php if ($needDataBrowser): ?>
+          <span class="subnav-badge mono"><?= number_format($totalStoreRecords) ?></span>
+        <?php endif; ?>
+      </a>
+    </nav>
+
     <?php if ($flashOk !== ''): ?>
       <div class="alert alert-ok" role="status"><span>&#10003;</span><span><?= primex_console_h($flashOk) ?></span></div>
     <?php endif; ?>
@@ -1055,11 +1428,11 @@ foreach ($storeFootprint as $sf) {
 
       <div class="stat-card">
         <div>
-          <div class="stat-k">Environment &amp; Store</div>
-          <div class="stat-v"><?= primex_console_h(parse_url($cfg['APP_URL'], PHP_URL_HOST) ?: 'prime-x-capital.com') ?></div>
-          <div class="stat-sub"><?= $envSynced ? 'server/.env SMTP synced' : 'Managed via DB settings' ?></div>
+          <div class="stat-k">Mobile App Packages</div>
+          <div class="stat-v">APK <?= primex_console_h($mobileBuilds['android']['version']) ?> &middot; IPA <?= primex_console_h($mobileBuilds['ios']['version']) ?></div>
+          <div class="stat-sub">Website Upgrade Alert: <?= $upgradeNoticeActive ? 'ACTIVE' : 'Standby (Silent)' ?></div>
         </div>
-        <span class="status-dot st-blue"><i></i><?= $envSynced ? '.env' : 'DB Store' ?></span>
+        <span class="status-dot <?= $upgradeNoticeActive ? 'st-ok' : 'st-blue' ?>"><i></i><?= $upgradeNoticeActive ? 'Notifying' : 'Synced' ?></span>
       </div>
 
       <div class="stat-card">
@@ -1072,53 +1445,13 @@ foreach ($storeFootprint as $sf) {
       </div>
     </section>
 
-    <div class="config-grid">
-      <!-- Card 1: Website Feature Toggles -->
-      <section class="card">
-        <div class="card-head">
-          <div>
-            <h3>Website Feature Controls</h3>
-            <p class="card-sub">Toggle global UI modules across both User Dashboard and Admin Panel.</p>
-          </div>
-          <span class="status-dot <?= $langOn ? 'st-ok' : 'st-err' ?>"><i></i>Lang <?= $langOn ? 'ON' : 'OFF' ?></span>
-        </div>
-
-        <form method="post" action="/console">
-          <input type="hidden" name="action" value="save_features">
-          <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
-
-          <label class="toggle-row" for="toggle-lang">
-            <div>
-              <div class="toggle-title">Website Language Switcher</div>
-              <div class="toggle-desc">When turned OFF, all language selectors and translation buttons are hidden across User Dashboard, Landing, Auth, and Admin Panel.</div>
-            </div>
-            <span class="switch">
-              <input id="toggle-lang" type="checkbox" name="feature_language_enabled" value="1" <?= $langOn ? 'checked' : '' ?>>
-              <span class="track"></span>
-            </span>
-          </label>
-
-          <label class="toggle-row" for="toggle-maint">
-            <div>
-              <div class="toggle-title">Maintenance Mode</div>
-              <div class="toggle-desc">Broadcasts platform maintenance status flag via system configuration API.</div>
-            </div>
-            <span class="switch">
-              <input id="toggle-maint" type="checkbox" name="maintenance_mode" value="1" <?= $maintOn ? 'checked' : '' ?>>
-              <span class="track"></span>
-            </span>
-          </label>
-
-          <button type="submit" class="btn btn-primary" style="width:100%;margin-top:6px;">Save Feature Controls</button>
-        </form>
-      </section>
-
-      <!-- Card 2: Hostinger SMTP Configuration & Delivery Test -->
-      <section class="card">
+    <?php if ($consolePage === 'smtp'): ?>
+      <!-- Default View: Hostinger SMTP Configuration Right at the Top -->
+      <section class="card" aria-label="Hostinger SMTP Configuration">
         <div class="card-head">
           <div>
             <h3>Hostinger SMTP Configuration</h3>
-            <p class="card-sub">Manage outbound transactional email credentials for registration, PIN resets, and alerts.</p>
+            <p class="card-sub">Configure outbound transactional email credentials for registration OTPs, withdrawal PINs, and live trading signal alerts.</p>
           </div>
           <span class="status-dot <?= $hasSmtpPass ? 'st-ok' : 'st-err' ?>"><i></i><?= $hasSmtpPass ? 'Active' : 'Missing Password' ?></span>
         </div>
@@ -1131,7 +1464,8 @@ foreach ($storeFootprint as $sf) {
           </div>
         </div>
 
-        <form method="post" action="/console" autocomplete="off">
+        <form method="post" action="/console?page=smtp" autocomplete="off">
+          <input type="hidden" name="console_page" value="smtp">
           <input type="hidden" name="action" value="save_smtp">
           <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
 
@@ -1197,7 +1531,8 @@ foreach ($storeFootprint as $sf) {
         </form>
 
         <div class="test-box">
-          <form method="post" action="/console">
+          <form method="post" action="/console?page=smtp">
+            <input type="hidden" name="console_page" value="smtp">
             <input type="hidden" name="action" value="send_test_email">
             <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
             <label for="test-to" style="display:block;font-size:12.5px;font-weight:700;color:var(--text);margin-bottom:4px;">Send Delivery Test Email</label>
@@ -1209,16 +1544,319 @@ foreach ($storeFootprint as $sf) {
           </form>
         </div>
       </section>
-    </div>
 
+      <!-- Module Directory: Click Button to Open Dedicated Page -->
+      <div class="sec-head" style="margin-top:26px;">
+        <div>
+          <h2>Console Module Pages</h2>
+          <p>Open any dedicated tool page below for SMTP analytics, Hostinger APK/IPA uploads, feature flags, or database reset controls.</p>
+        </div>
+      </div>
+
+      <section class="module-dir-grid" aria-label="Console Dedicated Pages">
+        <article class="module-tile">
+          <div class="module-tile-top">
+            <div>
+              <h3>SMTP Email Analytics &amp; Telemetry</h3>
+              <p>Inspect delivery rate gauge, purpose breakdown, unique recipients reached, live signal email counts, and SMTP failures.</p>
+            </div>
+            <div class="module-icon">&#9993;</div>
+          </div>
+          <div class="module-tile-foot">
+            <span class="mono" style="font-size:12px;font-weight:700;color:var(--text-sec);"><?= number_format($sentTotal) ?> Sent &middot; <?= number_format($failedTotal) ?> Failed</span>
+            <a class="btn btn-primary btn-sm" href="/console?page=analytics">Open SMTP Analytics &rarr;</a>
+          </div>
+        </article>
+
+        <article class="module-tile">
+          <div class="module-tile-top">
+            <div>
+              <h3>Mobile Apps (APK / IPA) &amp; Upgrade Alerts</h3>
+              <p>Upload Android APK and iPhone IPA binaries directly to Hostinger /downloads/ and send controlled website upgrade prompts.</p>
+            </div>
+            <div class="module-icon">&#128241;</div>
+          </div>
+          <div class="module-tile-foot">
+            <span class="mono" style="font-size:12px;font-weight:700;color:var(--text-sec);">Android <?= primex_console_h($mobileBuilds['android']['version']) ?> &middot; iOS <?= primex_console_h($mobileBuilds['ios']['version']) ?></span>
+            <a class="btn btn-primary btn-sm" href="/console?page=apps">Open Mobile Apps Page &rarr;</a>
+          </div>
+        </article>
+
+        <article class="module-tile">
+          <div class="module-tile-top">
+            <div>
+              <h3>Admin Panel &amp; User Data Control Center</h3>
+              <p>Inspect individual user accounts, clear single deposits/withdrawals/KYC records, or reset operational admin tables.</p>
+            </div>
+            <div class="module-icon">&#128451;</div>
+          </div>
+          <div class="module-tile-foot">
+            <span class="mono" style="font-size:12px;font-weight:700;color:var(--text-sec);"><?= number_format($totalStoreRecords) ?> Total Rows &middot; <?= number_format((int)($dbCounts['total_users'] ?? 0)) ?> Users</span>
+            <a class="btn btn-primary btn-sm" href="/console?page=data">Open Data Control &rarr;</a>
+          </div>
+        </article>
+
+        <article class="module-tile">
+          <div class="module-tile-top">
+            <div>
+              <h3>Website Feature Controls</h3>
+              <p>Enable or disable global UI modules including Website Language Switcher and Platform Maintenance Mode.</p>
+            </div>
+            <div class="module-icon">&#9881;</div>
+          </div>
+          <div class="module-tile-foot">
+            <span class="mono" style="font-size:12px;font-weight:700;color:var(--text-sec);">Lang: <?= $langOn ? 'ON' : 'OFF' ?> &middot; Maint: <?= $maintOn ? 'ACTIVE' : 'LIVE' ?></span>
+            <a class="btn btn-primary btn-sm" href="/console?page=features">Open Feature Controls &rarr;</a>
+          </div>
+        </article>
+      </section>
+    <?php endif; ?>
+
+    <?php if ($consolePage === 'features'): ?>
+      <!-- Dedicated Page: Website Feature Controls -->
+      <div class="sec-head" style="margin-top:8px;">
+        <div>
+          <h2>Website Feature Controls</h2>
+          <p>Toggle global UI modules across both User Dashboard and Admin Panel.</p>
+        </div>
+        <a class="btn btn-sm" href="/console?page=smtp">&larr; Back to SMTP Home</a>
+      </div>
+
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h3>Global Feature Flags</h3>
+            <p class="card-sub">Changes take effect immediately via /api/system/config.php.</p>
+          </div>
+          <span class="status-dot <?= $langOn ? 'st-ok' : 'st-err' ?>"><i></i>Lang <?= $langOn ? 'ON' : 'OFF' ?></span>
+        </div>
+
+        <form method="post" action="/console?page=features">
+          <input type="hidden" name="console_page" value="features">
+          <input type="hidden" name="action" value="save_features">
+          <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+
+          <label class="toggle-row" for="toggle-lang">
+            <div>
+              <div class="toggle-title">Website Language Switcher</div>
+              <div class="toggle-desc">When turned OFF, all language selectors and translation buttons are hidden across User Dashboard, Landing, Auth, and Admin Panel.</div>
+            </div>
+            <span class="switch">
+              <input id="toggle-lang" type="checkbox" name="feature_language_enabled" value="1" <?= $langOn ? 'checked' : '' ?>>
+              <span class="track"></span>
+            </span>
+          </label>
+
+          <label class="toggle-row" for="toggle-maint">
+            <div>
+              <div class="toggle-title">Maintenance Mode</div>
+              <div class="toggle-desc">Broadcasts platform maintenance status flag via system configuration API.</div>
+            </div>
+            <span class="switch">
+              <input id="toggle-maint" type="checkbox" name="maintenance_mode" value="1" <?= $maintOn ? 'checked' : '' ?>>
+              <span class="track"></span>
+            </span>
+          </label>
+
+          <button type="submit" class="btn btn-primary" style="width:100%;margin-top:6px;">Save Feature Controls</button>
+        </form>
+      </section>
+    <?php endif; ?>
+
+    <?php if ($consolePage === 'apps'): ?>
+      <!-- Dedicated Page: Mobile Apps (APK / IPA) & Controlled Upgrade Notifications -->
+      <div class="sec-head" style="margin-top:8px;">
+        <div>
+          <h2>Mobile App Packages (APK / IPA) &amp; Upgrade Broadcast</h2>
+          <p>Upload Android (.apk) and iPhone (.ipa) builds directly into Hostinger <span class="mono">/public_html/downloads/</span>. Website users only see an upgrade prompt when you manually send a notification below.</p>
+        </div>
+        <a class="btn btn-sm" href="/console?page=smtp">&larr; Back to SMTP Home</a>
+      </div>
+
+      <div class="alert" style="background:#EFF6FF;border-color:#BFDBFE;color:#1E3A8A;">
+        <span>&#8505;</span>
+        <span>
+          <strong>Silent File Replacement:</strong> Uploading a new APK or IPA immediately updates the download link on the website without interrupting users.
+          Server PHP limits: <span class="mono">upload_max_filesize = <?= primex_console_h(ini_get('upload_max_filesize') ?: 'unknown') ?></span>,
+          <span class="mono">post_max_size = <?= primex_console_h(ini_get('post_max_size') ?: 'unknown') ?></span>
+          (<?= $mobileBuilds['downloads_dir_writable'] ? 'Hostinger /downloads/ writable' : 'Check /downloads/ write permissions' ?>).
+        </span>
+      </div>
+
+      <div class="pkg-grid">
+        <!-- Android APK Upload Card -->
+        <section class="pkg-card">
+          <div class="card-head">
+            <div>
+              <h3>Android Application (.apk)</h3>
+              <p class="card-sub">Target path: <span class="mono">/downloads/PRIME-X-CAPITAL-Android.apk</span></p>
+            </div>
+            <span class="status-dot <?= $mobileBuilds['android']['exists'] ? 'st-ok' : 'st-warn' ?>"><i></i><?= $mobileBuilds['android']['exists'] ? 'Hosted Ready' : 'Missing' ?></span>
+          </div>
+
+          <div class="pkg-meta-grid">
+            <div class="pkg-meta-box">
+              <div class="pkg-meta-k">Version</div>
+              <div class="pkg-meta-v mono"><?= primex_console_h($mobileBuilds['android']['version']) ?></div>
+            </div>
+            <div class="pkg-meta-box">
+              <div class="pkg-meta-k">File Size</div>
+              <div class="pkg-meta-v mono"><?= primex_console_h($mobileBuilds['android']['size_label']) ?></div>
+            </div>
+            <div class="pkg-meta-box">
+              <div class="pkg-meta-k">Updated (UTC)</div>
+              <div class="pkg-meta-v mono" style="font-size:11.5px;"><?= primex_console_h(substr((string)($mobileBuilds['android']['updated_at'] ?: '—'), 0, 16)) ?></div>
+            </div>
+          </div>
+
+          <form method="post" action="/console?page=apps" enctype="multipart/form-data">
+            <input type="hidden" name="console_page" value="apps">
+            <input type="hidden" name="action" value="upload_mobile_package">
+            <input type="hidden" name="platform" value="android">
+            <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+
+            <div class="field">
+              <label for="apk-version">Android Build Version</label>
+              <input id="apk-version" name="version_label" type="text" value="<?= primex_console_h($mobileBuilds['android']['version']) ?>" placeholder="v3.5.0">
+            </div>
+
+            <div class="field">
+              <label for="apk-file">Select Signed Android .apk File</label>
+              <input id="apk-file" class="file-drop-input" name="package_file" type="file" accept=".apk,application/vnd.android.package-archive" required>
+            </div>
+
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+              <button type="submit" class="btn btn-primary" style="flex:1 1 200px;">Upload Android APK to Hostinger</button>
+              <a class="btn btn-soft" href="/api/app/download.php?platform=android" target="_blank" rel="noopener">Test Download</a>
+            </div>
+          </form>
+        </section>
+
+        <!-- iOS IPA Upload Card -->
+        <section class="pkg-card">
+          <div class="card-head">
+            <div>
+              <h3>iPhone / iOS Application (.ipa)</h3>
+              <p class="card-sub">Target path: <span class="mono">/downloads/PRIME-X-CAPITAL-iOS.ipa</span></p>
+            </div>
+            <span class="status-dot <?= $mobileBuilds['ios']['exists'] ? 'st-ok' : 'st-warn' ?>"><i></i><?= $mobileBuilds['ios']['exists'] ? 'Hosted Ready' : 'Missing' ?></span>
+          </div>
+
+          <div class="pkg-meta-grid">
+            <div class="pkg-meta-box">
+              <div class="pkg-meta-k">Version</div>
+              <div class="pkg-meta-v mono"><?= primex_console_h($mobileBuilds['ios']['version']) ?></div>
+            </div>
+            <div class="pkg-meta-box">
+              <div class="pkg-meta-k">File Size</div>
+              <div class="pkg-meta-v mono"><?= primex_console_h($mobileBuilds['ios']['size_label']) ?></div>
+            </div>
+            <div class="pkg-meta-box">
+              <div class="pkg-meta-k">Updated (UTC)</div>
+              <div class="pkg-meta-v mono" style="font-size:11.5px;"><?= primex_console_h(substr((string)($mobileBuilds['ios']['updated_at'] ?: '—'), 0, 16)) ?></div>
+            </div>
+          </div>
+
+          <form method="post" action="/console?page=apps" enctype="multipart/form-data">
+            <input type="hidden" name="console_page" value="apps">
+            <input type="hidden" name="action" value="upload_mobile_package">
+            <input type="hidden" name="platform" value="ios">
+            <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+
+            <div class="field">
+              <label for="ipa-version">iOS Build Version</label>
+              <input id="ipa-version" name="version_label" type="text" value="<?= primex_console_h($mobileBuilds['ios']['version']) ?>" placeholder="v3.5.0">
+            </div>
+
+            <div class="field">
+              <label for="ipa-file">Select Universal iPhone .ipa File</label>
+              <input id="ipa-file" class="file-drop-input" name="package_file" type="file" accept=".ipa,application/octet-stream" required>
+            </div>
+
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+              <button type="submit" class="btn btn-primary" style="flex:1 1 200px;">Upload iPhone IPA to Hostinger</button>
+              <a class="btn btn-soft" href="/api/app/download.php?platform=ios" target="_blank" rel="noopener">Test Download</a>
+            </div>
+          </form>
+        </section>
+      </div>
+
+      <!-- Website App Upgrade Notification Control -->
+      <section class="upgrade-hero" aria-label="Website App Upgrade Notification Control">
+        <div class="card-head" style="border-bottom-color:#DBEAFE;">
+          <div>
+            <h3>Website App Upgrade Notification Broadcast</h3>
+            <p class="card-sub">When you send a notification here, visitors on the website see the Android / iPhone app upgrade modal with direct download links.</p>
+          </div>
+          <span class="status-dot <?= $upgradeNoticeActive ? 'st-ok' : 'st-blue' ?>"><i></i><?= $upgradeNoticeActive ? 'ACTIVE ON WEBSITE' : 'INACTIVE (NO PROMPT)' ?></span>
+        </div>
+
+        <?php if ($upgradeNoticeActive): ?>
+          <div class="upgrade-active-box">
+            <div>
+              <div style="font-size:13.5px;font-weight:800;color:#065F46;">
+                Live Broadcast: <?= primex_console_h($upgradeNotice['title'] ?? 'App Upgrade Available') ?> (<?= primex_console_h($upgradeNotice['version'] ?? '') ?>)
+              </div>
+              <div style="font-size:12px;color:#047857;margin-top:3px;">
+                Platforms: <strong><?= strtoupper(primex_console_h($upgradeNotice['platforms'] ?? 'both')) ?></strong> &middot;
+                Sent <?= primex_console_h(substr((string)($upgradeNotice['sent_at'] ?? ''), 0, 16)) ?> UTC by <?= primex_console_h($upgradeNotice['sent_by'] ?? '') ?>
+              </div>
+              <div style="font-size:12.5px;color:#064E3B;margin-top:4px;"><?= primex_console_h($upgradeNotice['message'] ?? '') ?></div>
+            </div>
+            <form method="post" action="/console?page=apps" onsubmit="return confirm('Hide and clear the active app upgrade notification across the website?');">
+              <input type="hidden" name="console_page" value="apps">
+              <input type="hidden" name="action" value="clear_app_upgrade_notice">
+              <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+              <button type="submit" class="btn btn-danger-outline btn-sm">Clear Active Notification</button>
+            </form>
+          </div>
+        <?php endif; ?>
+
+        <form method="post" action="/console?page=apps">
+          <input type="hidden" name="console_page" value="apps">
+          <input type="hidden" name="action" value="send_app_upgrade_notice">
+          <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="upg-platforms">Target Mobile Platforms</label>
+              <select id="upg-platforms" name="notice_platforms">
+                <option value="both" <?= (($upgradeNotice['platforms'] ?? 'both') === 'both') ? 'selected' : '' ?>>Both Android (.apk) &amp; iPhone (.ipa)</option>
+                <option value="android" <?= (($upgradeNotice['platforms'] ?? '') === 'android') ? 'selected' : '' ?>>Android App (.apk) Only</option>
+                <option value="ios" <?= (($upgradeNotice['platforms'] ?? '') === 'ios') ? 'selected' : '' ?>>iPhone / iOS App (.ipa) Only</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="upg-version">Version Label</label>
+              <input id="upg-version" name="notice_version" type="text" value="<?= primex_console_h($upgradeNotice['version'] ?? $mobileBuilds['android']['version']) ?>" placeholder="v3.5.0">
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="upg-title">Upgrade Alert Headline</label>
+            <input id="upg-title" name="notice_title" type="text" value="<?= primex_console_h($upgradeNotice['title'] ?? 'New Prime X Capital App Update Available') ?>" placeholder="New Prime X Capital App Update Available">
+          </div>
+
+          <div class="field">
+            <label for="upg-msg">Upgrade Notes Shown to Website Users</label>
+            <input id="upg-msg" name="notice_message" type="text" value="<?= primex_console_h($upgradeNotice['message'] ?? 'An upgraded Android & iPhone package has been released with faster live signal alerts and enhanced security. Update now for the best experience.') ?>" placeholder="Describe what was improved in this release...">
+          </div>
+
+          <button type="submit" class="btn btn-primary" style="width:100%;">Send App Upgrade Notification to Website</button>
+        </form>
+      </section>
+    <?php endif; ?>
+
+    <?php if ($consolePage === 'analytics'): ?>
     <!-- SMTP Email Analytics & Delivery Telemetry -->
     <section id="smtp-analytics" aria-label="SMTP Email Analytics">
-      <div class="sec-head">
+      <div class="sec-head" style="margin-top:8px;">
         <div>
           <h2>SMTP Email Analytics &amp; Delivery Telemetry</h2>
           <p>Live tracking of emails delivered, unique users reached, purpose breakdown, live signal dispatches, and failed delivery diagnostics.</p>
         </div>
-        <form class="filter-bar" method="get" action="/console#smtp-analytics">
+        <form class="filter-bar" method="get" action="/console">
+          <input type="hidden" name="page" value="analytics">
           <select name="smtp_range" aria-label="Timeframe">
             <option value="all" <?= $smtpRange === 'all' ? 'selected' : '' ?>>All Time</option>
             <option value="24h" <?= $smtpRange === '24h' ? 'selected' : '' ?>>Last 24 Hours</option>
@@ -1237,7 +1875,7 @@ foreach ($storeFootprint as $sf) {
             <option value="FAILED" <?= $smtpStatus === 'FAILED' ? 'selected' : '' ?>>Failed Only</option>
           </select>
           <button type="submit" class="btn btn-primary btn-sm">Apply</button>
-          <a href="/console#smtp-analytics" class="btn btn-sm">Reset</a>
+          <a href="/console?page=analytics" class="btn btn-sm">Reset</a>
         </form>
       </div>
 
@@ -1389,7 +2027,7 @@ foreach ($storeFootprint as $sf) {
                     <?php $ratePct = (float)($pRow['delivery_rate_pct'] ?? 0); ?>
                     <tr>
                       <td data-label="Purpose">
-                        <a href="/console?smtp_range=<?= urlencode($smtpRange) ?>&amp;smtp_purpose=<?= urlencode((string)$pRow['purpose_key']) ?>#smtp-analytics" style="color:var(--text);font-weight:700;text-decoration:none;">
+                        <a href="/console?page=analytics&amp;smtp_range=<?= urlencode($smtpRange) ?>&amp;smtp_purpose=<?= urlencode((string)$pRow['purpose_key']) ?>" style="color:var(--text);font-weight:700;text-decoration:none;">
                           <?= primex_console_h($pRow['purpose_label'] ?? $pRow['purpose_key']) ?>
                         </a>
                         <div class="mono" style="font-size:11px;color:var(--muted);">Last: <?= primex_console_h(substr((string)($pRow['last_ts'] ?? ''), 0, 19)) ?> UTC</div>
@@ -1525,10 +2163,12 @@ foreach ($storeFootprint as $sf) {
         <?php endif; ?>
       </section>
     </section>
+    <?php endif; ?>
 
+    <?php if ($consolePage === 'data'): ?>
     <!-- Admin Panel & User Data Control Center (/console only) -->
     <section id="data-control" aria-label="Admin Panel and User Data Control">
-      <div class="sec-head">
+      <div class="sec-head" style="margin-top:8px;">
         <div>
           <h2>Admin Panel &amp; User Data Control Center</h2>
           <p>Console-exclusive controls to reset the entire admin panel, clear categories, wipe all data for a single user, or remove individual records.</p>
@@ -1575,10 +2215,9 @@ foreach ($storeFootprint as $sf) {
               'support'     => ['Support Chats', (int)($dbCounts['support_tickets'] ?? 0)],
           ];
           foreach ($tabDefs as $tKey => [$tLabel, $tCount]):
-              $tHref = '/console?data_tab=' . urlencode($tKey)
+              $tHref = '/console?page=data&data_tab=' . urlencode($tKey)
                   . ($userQuery !== '' ? '&user_q=' . urlencode($userQuery) : '')
-                  . ($inspectUserId !== '' && $tKey === 'users' ? '&inspect_user=' . urlencode($inspectUserId) : '')
-                  . '#data-control';
+                  . ($inspectUserId !== '' && $tKey === 'users' ? '&inspect_user=' . urlencode($inspectUserId) : '');
         ?>
           <a class="tab-btn <?= $dataTab === $tKey ? 'active' : '' ?>" href="<?= primex_console_h($tHref) ?>">
             <span><?= $tLabel ?></span>
@@ -1600,7 +2239,7 @@ foreach ($storeFootprint as $sf) {
                 Permanently removes <strong>all non-admin users, deposits, withdrawals, KYC submissions, trading signals &amp; history, ledger entries, wallet balances, support tickets/messages, referrals, notifications, and audit logs</strong>. Administrator accounts, Hostinger SMTP settings, feature toggles, and deposit wallet addresses remain intact.
               </p>
             </div>
-            <form class="danger-confirm-form" method="post" action="/console#data-control" onsubmit="return confirm('CRITICAL: Permanently wipe ALL operational admin panel data and non-admin user accounts? This cannot be undone.');">
+            <form class="danger-confirm-form" method="post" action="/console?page=data#data-control" onsubmit="return confirm('CRITICAL: Permanently wipe ALL operational admin panel data and non-admin user accounts? This cannot be undone.');">
               <input type="hidden" name="action" value="purge_entire_admin_panel">
               <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
               <input type="hidden" name="data_tab" value="overview">
@@ -1688,7 +2327,7 @@ foreach ($storeFootprint as $sf) {
               </div>
               <div class="purge-tile-foot">
                 <span class="purge-count mono"><?= number_format($bc['count']) ?></span>
-                <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm(<?= primex_console_h(json_encode($bc['confirm'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) ?>);">
+                <form class="inline-form" method="post" action="/console?page=data#data-control" onsubmit="return confirm(<?= primex_console_h(json_encode($bc['confirm'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) ?>);">
                   <input type="hidden" name="action" value="purge_category">
                   <input type="hidden" name="category" value="<?= primex_console_h($bc['cat']) ?>">
                   <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
@@ -1733,7 +2372,7 @@ foreach ($storeFootprint as $sf) {
                 </div>
               </div>
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm(<?= primex_console_h(json_encode('Clear ALL deposits, withdrawals, KYC, ledger, notifications, support, executions, and reset balances to $0.00 for ' . $ipEmail . '? Their login account stays active.', JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) ?>);">
+                <form class="inline-form" method="post" action="/console?page=data#data-control" onsubmit="return confirm(<?= primex_console_h(json_encode('Clear ALL deposits, withdrawals, KYC, ledger, notifications, support, executions, and reset balances to $0.00 for ' . $ipEmail . '? Their login account stays active.', JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) ?>);">
                   <input type="hidden" name="action" value="clear_user_data">
                   <input type="hidden" name="target_user_id" value="<?= primex_console_h($ipId) ?>">
                   <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
@@ -1744,7 +2383,7 @@ foreach ($storeFootprint as $sf) {
                 </form>
 
                 <?php if (!$ipProtected): ?>
-                  <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm(<?= primex_console_h(json_encode('PERMANENTLY DELETE user account ' . $ipEmail . ' AND all associated data? This cannot be undone.', JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) ?>);">
+                  <form class="inline-form" method="post" action="/console?page=data#data-control" onsubmit="return confirm(<?= primex_console_h(json_encode('PERMANENTLY DELETE user account ' . $ipEmail . ' AND all associated data? This cannot be undone.', JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) ?>);">
                     <input type="hidden" name="action" value="delete_user_account">
                     <input type="hidden" name="target_user_id" value="<?= primex_console_h($ipId) ?>">
                     <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
@@ -1754,7 +2393,7 @@ foreach ($storeFootprint as $sf) {
                   </form>
                 <?php endif; ?>
 
-                <a class="btn btn-sm" href="/console?data_tab=users<?= $userQuery !== '' ? '&amp;user_q=' . urlencode($userQuery) : '' ?>#data-control">Close Inspector</a>
+                <a class="btn btn-sm" href="/console?page=data&amp;data_tab=users<?= $userQuery !== '' ? '&amp;user_q=' . urlencode($userQuery) : '' ?>">Close Inspector</a>
               </div>
             </div>
 
@@ -1764,7 +2403,7 @@ foreach ($storeFootprint as $sf) {
                 <div class="sub-panel-head">
                   <h4>User Deposits (<?= count($ipDeposits) ?>)</h4>
                   <?php if (!empty($ipDeposits)): ?>
-                    <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL deposits for this user?');">
+                    <form class="inline-form" method="post" action="/console?page=data#data-control" onsubmit="return confirm('Delete ALL deposits for this user?');">
                       <input type="hidden" name="action" value="clear_user_category">
                       <input type="hidden" name="target_user_id" value="<?= primex_console_h($ipId) ?>">
                       <input type="hidden" name="user_category" value="deposits">
@@ -1789,7 +2428,7 @@ foreach ($storeFootprint as $sf) {
                             <td data-label="Status"><span class="status-dot st-blue"><i></i><?= primex_console_h($ud['status'] ?? '') ?></span></td>
                             <td data-label="Date" class="mono"><?= primex_console_h(substr((string)($ud['created_at'] ?? ''), 0, 16)) ?></td>
                             <td data-label="Action">
-                              <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete this single deposit record?');">
+                              <form class="inline-form" method="post" action="/console?page=data#data-control" onsubmit="return confirm('Delete this single deposit record?');">
                                 <input type="hidden" name="action" value="delete_single_record">
                                 <input type="hidden" name="record_type" value="deposit">
                                 <input type="hidden" name="record_id" value="<?= primex_console_h($ud['id'] ?? '') ?>">
@@ -1813,7 +2452,7 @@ foreach ($storeFootprint as $sf) {
                 <div class="sub-panel-head">
                   <h4>User Withdrawals (<?= count($ipWithdrawals) ?>)</h4>
                   <?php if (!empty($ipWithdrawals)): ?>
-                    <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL withdrawals for this user?');">
+                    <form class="inline-form" method="post" action="/console?page=data#data-control" onsubmit="return confirm('Delete ALL withdrawals for this user?');">
                       <input type="hidden" name="action" value="clear_user_category">
                       <input type="hidden" name="target_user_id" value="<?= primex_console_h($ipId) ?>">
                       <input type="hidden" name="user_category" value="withdrawals">
@@ -1838,7 +2477,7 @@ foreach ($storeFootprint as $sf) {
                             <td data-label="Status"><span class="status-dot st-warn"><i></i><?= primex_console_h($uw['status'] ?? '') ?></span></td>
                             <td data-label="Date" class="mono"><?= primex_console_h(substr((string)($uw['created_at'] ?? ''), 0, 16)) ?></td>
                             <td data-label="Action">
-                              <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete this single withdrawal record?');">
+                              <form class="inline-form" method="post" action="/console?page=data#data-control" onsubmit="return confirm('Delete this single withdrawal record?');">
                                 <input type="hidden" name="action" value="delete_single_record">
                                 <input type="hidden" name="record_type" value="withdrawal">
                                 <input type="hidden" name="record_id" value="<?= primex_console_h($uw['id'] ?? '') ?>">
@@ -1862,7 +2501,7 @@ foreach ($storeFootprint as $sf) {
                 <div class="sub-panel-head">
                   <h4>User KYC Submissions (<?= count($ipKyc) ?>)</h4>
                   <?php if (!empty($ipKyc)): ?>
-                    <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL KYC submissions for this user and reset KYC status?');">
+                    <form class="inline-form" method="post" action="/console?page=data#data-control" onsubmit="return confirm('Delete ALL KYC submissions for this user and reset KYC status?');">
                       <input type="hidden" name="action" value="clear_user_category">
                       <input type="hidden" name="target_user_id" value="<?= primex_console_h($ipId) ?>">
                       <input type="hidden" name="user_category" value="kyc">
@@ -1887,7 +2526,7 @@ foreach ($storeFootprint as $sf) {
                             <td data-label="Doc Type"><?= primex_console_h($uk['document_type'] ?? '') ?></td>
                             <td data-label="Status"><span class="status-dot st-blue"><i></i><?= primex_console_h($uk['status'] ?? '') ?></span></td>
                             <td data-label="Action">
-                              <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete this single KYC submission?');">
+                              <form class="inline-form" method="post" action="/console?page=data#data-control" onsubmit="return confirm('Delete this single KYC submission?');">
                                 <input type="hidden" name="action" value="delete_single_record">
                                 <input type="hidden" name="record_type" value="kyc">
                                 <input type="hidden" name="record_id" value="<?= primex_console_h($uk['id'] ?? '') ?>">
@@ -1910,7 +2549,7 @@ foreach ($storeFootprint as $sf) {
               <div class="sub-panel">
                 <div class="sub-panel-head">
                   <h4>Wallets &amp; Ledger (<?= count($ipLedger) ?> entries)</h4>
-                  <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete all ledger entries and reset this user\'s wallets to $0.00?');">
+                  <form class="inline-form" method="post" action="/console?page=data#data-control" onsubmit="return confirm('Delete all ledger entries and reset this user\'s wallets to $0.00?');">
                     <input type="hidden" name="action" value="clear_user_category">
                     <input type="hidden" name="target_user_id" value="<?= primex_console_h($ipId) ?>">
                     <input type="hidden" name="user_category" value="wallets_ledger">
@@ -1941,7 +2580,7 @@ foreach ($storeFootprint as $sf) {
                             <td data-label="Amount" class="num-cell"><?= number_format((float)($ul['amount'] ?? 0), 2) ?> <?= primex_console_h($ul['asset'] ?? 'USDT') ?></td>
                             <td data-label="Date" class="mono"><?= primex_console_h(substr((string)($ul['created_at'] ?? ''), 0, 16)) ?></td>
                             <td data-label="Action">
-                              <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete this single ledger entry?');">
+                              <form class="inline-form" method="post" action="/console?page=data#data-control" onsubmit="return confirm('Delete this single ledger entry?');">
                                 <input type="hidden" name="action" value="delete_single_record">
                                 <input type="hidden" name="record_type" value="ledger">
                                 <input type="hidden" name="record_id" value="<?= primex_console_h((string)($ul['id'] ?? '')) ?>">
@@ -1965,7 +2604,7 @@ foreach ($storeFootprint as $sf) {
                 <div class="sub-panel-head">
                   <h4>Support Tickets (<?= count($ipSupport) ?>)</h4>
                   <?php if (!empty($ipSupport)): ?>
-                    <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL support chats for this user?');">
+                    <form class="inline-form" method="post" action="/console?page=data#data-control" onsubmit="return confirm('Delete ALL support chats for this user?');">
                       <input type="hidden" name="action" value="clear_user_category">
                       <input type="hidden" name="target_user_id" value="<?= primex_console_h($ipId) ?>">
                       <input type="hidden" name="user_category" value="support">
@@ -1989,7 +2628,7 @@ foreach ($storeFootprint as $sf) {
                             <td data-label="Subject" style="font-weight:700;color:var(--text);"><?= primex_console_h($ust['subject'] ?? 'Support Ticket') ?></td>
                             <td data-label="Status"><span class="status-dot st-blue"><i></i><?= primex_console_h($ust['status'] ?? '') ?></span></td>
                             <td data-label="Action">
-                              <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete this single support ticket and all messages?');">
+                              <form class="inline-form" method="post" action="/console?page=data#data-control" onsubmit="return confirm('Delete this single support ticket and all messages?');">
                                 <input type="hidden" name="action" value="delete_single_record">
                                 <input type="hidden" name="record_type" value="support_ticket">
                                 <input type="hidden" name="record_id" value="<?= primex_console_h($ust['id'] ?? '') ?>">
@@ -2013,7 +2652,7 @@ foreach ($storeFootprint as $sf) {
                 <div class="sub-panel-head">
                   <h4>Notifications (<?= count($ipNotifs) ?>) &amp; Executions (<?= count($ipExecs) ?>)</h4>
                   <?php if (!empty($ipNotifs) || !empty($ipExecs)): ?>
-                    <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL notifications and signal execution records for this user?');">
+                    <form class="inline-form" method="post" action="/console?page=data#data-control" onsubmit="return confirm('Delete ALL notifications and signal execution records for this user?');">
                       <input type="hidden" name="action" value="clear_user_category">
                       <input type="hidden" name="target_user_id" value="<?= primex_console_h($ipId) ?>">
                       <input type="hidden" name="user_category" value="notifications_executions">
@@ -2041,7 +2680,7 @@ foreach ($storeFootprint as $sf) {
               <p class="card-sub">Search any user to inspect individual records, wipe all their data in one click, or permanently delete their account.</p>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <form class="filter-bar" method="get" action="/console#data-control" style="padding:5px 8px;">
+              <form class="filter-bar" method="get" action="/console?page=data#data-control" style="padding:5px 8px;">
                 <input type="hidden" name="data_tab" value="users">
                 <input type="text" name="user_q" value="<?= primex_console_h($userQuery) ?>" placeholder="Search email, name, UID...">
                 <button type="submit" class="btn btn-primary btn-sm">Search</button>
@@ -2049,7 +2688,7 @@ foreach ($storeFootprint as $sf) {
                   <a href="/console?data_tab=users#data-control" class="btn btn-sm">Clear</a>
                 <?php endif; ?>
               </form>
-              <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL non-admin user accounts and all of their platform data?');">
+              <form class="inline-form" method="post" action="/console?page=data#data-control" onsubmit="return confirm('Delete ALL non-admin user accounts and all of their platform data?');">
                 <input type="hidden" name="action" value="purge_category">
                 <input type="hidden" name="category" value="all_users">
                 <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
@@ -2092,8 +2731,8 @@ foreach ($storeFootprint as $sf) {
                         KYC: <strong><?= (int)($uRow['kyc_count'] ?? 0) ?></strong>
                       </td>
                       <td data-label="Actions" style="white-space:nowrap;">
-                        <a class="btn btn-soft btn-xs" href="/console?data_tab=users&amp;inspect_user=<?= urlencode($uid) ?><?= $userQuery !== '' ? '&amp;user_q=' . urlencode($userQuery) : '' ?>#data-control">Inspect</a>
-                        <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm(<?= primex_console_h(json_encode('Clear ALL operational data (deposits, withdrawals, KYC, ledger, support, balances) for ' . $uEmail . '?', JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) ?>);">
+                        <a class="btn btn-soft btn-xs" href="/console?page=data&amp;data_tab=users&amp;inspect_user=<?= urlencode($uid) ?><?= $userQuery !== '' ? '&amp;user_q=' . urlencode($userQuery) : '' ?>">Inspect</a>
+                        <form class="inline-form" method="post" action="/console?page=data#data-control" onsubmit="return confirm(<?= primex_console_h(json_encode('Clear ALL operational data (deposits, withdrawals, KYC, ledger, support, balances) for ' . $uEmail . '?', JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) ?>);">
                           <input type="hidden" name="action" value="clear_user_data">
                           <input type="hidden" name="target_user_id" value="<?= primex_console_h($uid) ?>">
                           <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
@@ -2102,7 +2741,7 @@ foreach ($storeFootprint as $sf) {
                           <button type="submit" class="btn btn-danger-outline btn-xs">Clear Data</button>
                         </form>
                         <?php if (!$uProt): ?>
-                          <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm(<?= primex_console_h(json_encode('PERMANENTLY DELETE user ' . $uEmail . ' and all their records?', JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) ?>);">
+                          <form class="inline-form" method="post" action="/console?page=data#data-control" onsubmit="return confirm(<?= primex_console_h(json_encode('PERMANENTLY DELETE user ' . $uEmail . ' and all their records?', JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) ?>);">
                             <input type="hidden" name="action" value="delete_user_account">
                             <input type="hidden" name="target_user_id" value="<?= primex_console_h($uid) ?>">
                             <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
@@ -2130,7 +2769,7 @@ foreach ($storeFootprint as $sf) {
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <input type="search" class="table-search" placeholder="Filter deposits..." oninput="filterConsoleTable('console-deposits-tbl', this.value)">
-              <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL deposit records across the entire platform?');">
+              <form class="inline-form" method="post" action="/console?page=data#data-control" onsubmit="return confirm('Delete ALL deposit records across the entire platform?');">
                 <input type="hidden" name="action" value="purge_category">
                 <input type="hidden" name="category" value="all_deposits">
                 <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
@@ -2158,7 +2797,7 @@ foreach ($storeFootprint as $sf) {
                       <td data-label="TX / ID" class="mono"><?= primex_console_h(substr((string)($dRow['tx_hash'] ?: $dRow['id'] ?? ''), 0, 26)) ?></td>
                       <td data-label="Created" class="mono" style="white-space:nowrap;"><?= primex_console_h(substr((string)($dRow['created_at'] ?? ''), 0, 19)) ?></td>
                       <td data-label="Action">
-                        <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete this single deposit record?');">
+                        <form class="inline-form" method="post" action="/console?page=data#data-control" onsubmit="return confirm('Delete this single deposit record?');">
                           <input type="hidden" name="action" value="delete_single_record">
                           <input type="hidden" name="record_type" value="deposit">
                           <input type="hidden" name="record_id" value="<?= primex_console_h($dRow['id'] ?? '') ?>">
@@ -2185,7 +2824,7 @@ foreach ($storeFootprint as $sf) {
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <input type="search" class="table-search" placeholder="Filter withdrawals..." oninput="filterConsoleTable('console-withdrawals-tbl', this.value)">
-              <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL withdrawal records across the entire platform?');">
+              <form class="inline-form" method="post" action="/console?page=data#data-control" onsubmit="return confirm('Delete ALL withdrawal records across the entire platform?');">
                 <input type="hidden" name="action" value="purge_category">
                 <input type="hidden" name="category" value="all_withdrawals">
                 <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
@@ -2213,7 +2852,7 @@ foreach ($storeFootprint as $sf) {
                       <td data-label="Destination" class="mono"><?= primex_console_h(substr((string)($wRow['destination_address'] ?? ''), 0, 24)) ?></td>
                       <td data-label="Created" class="mono" style="white-space:nowrap;"><?= primex_console_h(substr((string)($wRow['created_at'] ?? ''), 0, 19)) ?></td>
                       <td data-label="Action">
-                        <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete this single withdrawal record?');">
+                        <form class="inline-form" method="post" action="/console?page=data#data-control" onsubmit="return confirm('Delete this single withdrawal record?');">
                           <input type="hidden" name="action" value="delete_single_record">
                           <input type="hidden" name="record_type" value="withdrawal">
                           <input type="hidden" name="record_id" value="<?= primex_console_h($wRow['id'] ?? '') ?>">
@@ -2240,7 +2879,7 @@ foreach ($storeFootprint as $sf) {
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <input type="search" class="table-search" placeholder="Filter KYC records..." oninput="filterConsoleTable('console-kyc-tbl', this.value)">
-              <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL KYC submissions and reset non-admin user KYC statuses?');">
+              <form class="inline-form" method="post" action="/console?page=data#data-control" onsubmit="return confirm('Delete ALL KYC submissions and reset non-admin user KYC statuses?');">
                 <input type="hidden" name="action" value="purge_category">
                 <input type="hidden" name="category" value="all_kyc">
                 <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
@@ -2267,7 +2906,7 @@ foreach ($storeFootprint as $sf) {
                       <td data-label="Status"><span class="status-dot st-blue"><i></i><?= primex_console_h($kRow['status'] ?? '') ?></span></td>
                       <td data-label="Created" class="mono" style="white-space:nowrap;"><?= primex_console_h(substr((string)($kRow['created_at'] ?? ''), 0, 19)) ?></td>
                       <td data-label="Action">
-                        <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete this single KYC submission?');">
+                        <form class="inline-form" method="post" action="/console?page=data#data-control" onsubmit="return confirm('Delete this single KYC submission?');">
                           <input type="hidden" name="action" value="delete_single_record">
                           <input type="hidden" name="record_type" value="kyc">
                           <input type="hidden" name="record_id" value="<?= primex_console_h($kRow['id'] ?? '') ?>">
@@ -2294,7 +2933,7 @@ foreach ($storeFootprint as $sf) {
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <input type="search" class="table-search" placeholder="Filter signals..." oninput="filterConsoleTable('console-signals-tbl', this.value)">
-              <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL trading signals, archived history, and user signal executions?');">
+              <form class="inline-form" method="post" action="/console?page=data#data-control" onsubmit="return confirm('Delete ALL trading signals, archived history, and user signal executions?');">
                 <input type="hidden" name="action" value="purge_category">
                 <input type="hidden" name="category" value="all_signals">
                 <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
@@ -2322,7 +2961,7 @@ foreach ($storeFootprint as $sf) {
                       <td data-label="Source"><span class="status-dot st-warn"><i></i><?= primex_console_h($sRow['_source'] ?? 'LIVE') ?></span></td>
                       <td data-label="Created" class="mono" style="white-space:nowrap;"><?= primex_console_h(substr((string)($sRow['created_at'] ?? ''), 0, 19)) ?></td>
                       <td data-label="Action">
-                        <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete this signal and all associated execution records?');">
+                        <form class="inline-form" method="post" action="/console?page=data#data-control" onsubmit="return confirm('Delete this signal and all associated execution records?');">
                           <input type="hidden" name="action" value="delete_single_record">
                           <input type="hidden" name="record_type" value="signal">
                           <input type="hidden" name="record_id" value="<?= primex_console_h($sRow['id'] ?? '') ?>">
@@ -2349,7 +2988,7 @@ foreach ($storeFootprint as $sf) {
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <input type="search" class="table-search" placeholder="Filter tickets..." oninput="filterConsoleTable('console-support-tbl', this.value)">
-              <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete ALL support tickets and chat messages across the platform?');">
+              <form class="inline-form" method="post" action="/console?page=data#data-control" onsubmit="return confirm('Delete ALL support tickets and chat messages across the platform?');">
                 <input type="hidden" name="action" value="purge_category">
                 <input type="hidden" name="category" value="all_support">
                 <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
@@ -2376,7 +3015,7 @@ foreach ($storeFootprint as $sf) {
                       <td data-label="Status"><span class="status-dot st-blue"><i></i><?= primex_console_h($stRow['status'] ?? '') ?></span></td>
                       <td data-label="Updated" class="mono" style="white-space:nowrap;"><?= primex_console_h(substr((string)($stRow['updated_at'] ?: $stRow['created_at'] ?? ''), 0, 19)) ?></td>
                       <td data-label="Action">
-                        <form class="inline-form" method="post" action="/console#data-control" onsubmit="return confirm('Delete this single support ticket and its messages?');">
+                        <form class="inline-form" method="post" action="/console?page=data#data-control" onsubmit="return confirm('Delete this single support ticket and its messages?');">
                           <input type="hidden" name="action" value="delete_single_record">
                           <input type="hidden" name="record_type" value="support_ticket">
                           <input type="hidden" name="record_id" value="<?= primex_console_h($stRow['id'] ?? '') ?>">
@@ -2394,6 +3033,7 @@ foreach ($storeFootprint as $sf) {
         </section>
       <?php endif; ?>
     </section>
+    <?php endif; ?>
   </main>
 
   <script>

@@ -10579,6 +10579,364 @@ body.lang-feature-disabled #google_translate_element {
   }
 }
 
+/* ============================================================================
+   ANIMATED TRADE PROFIT SETTLEMENT POP-UP (#modal-trade-profit)
+   ============================================================================ */
+.av-tp-modal-card {
+  max-width: 430px !important;
+  padding: 24px 22px 22px !important;
+  border-radius: 22px !important;
+  border: 1px solid #D1FAE5 !important;
+  background: linear-gradient(180deg, #F0FDF4 0%, #FFFFFF 36%) !important;
+  box-shadow: 0 28px 64px rgba(15, 23, 42, 0.22), 0 0 0 1px rgba(16, 185, 129, 0.12) !important;
+  position: relative;
+  overflow: hidden;
+  text-align: center;
+  animation: avTpPopIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.av-tp-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 4;
+}
+
+.av-tp-hero {
+  position: relative;
+  padding-top: 6px;
+}
+
+.av-tp-particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.av-tp-particles span {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  opacity: 0;
+  animation: avTpSparkle 1.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.av-tp-particles span:nth-child(1) { left: 22%; top: 34px; background: #10B981; animation-delay: 0.08s; }
+.av-tp-particles span:nth-child(2) { left: 78%; top: 30px; background: #0052FF; animation-delay: 0.14s; }
+.av-tp-particles span:nth-child(3) { left: 16%; top: 76px; background: #F59E0B; width: 6px; height: 6px; animation-delay: 0.18s; }
+.av-tp-particles span:nth-child(4) { left: 83%; top: 72px; background: #10B981; width: 6px; height: 6px; animation-delay: 0.22s; }
+.av-tp-particles span:nth-child(5) { left: 32%; top: 14px; background: #3B82F6; width: 5px; height: 5px; animation-delay: 0.12s; }
+.av-tp-particles span:nth-child(6) { left: 69%; top: 14px; background: #059669; width: 5px; height: 5px; animation-delay: 0.16s; }
+
+.av-tp-ring-wrap {
+  position: relative;
+  width: 82px;
+  height: 82px;
+  margin: 0 auto 14px;
+  display: grid;
+  place-items: center;
+}
+
+.av-tp-pulse-ring {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid rgba(16, 185, 129, 0.35);
+  animation: avTpPulseRing 1.9s ease-out infinite;
+}
+
+.av-tp-check-circle {
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+  box-shadow: 0 12px 26px rgba(16, 185, 129, 0.35);
+  display: grid;
+  place-items: center;
+}
+
+.av-tp-check-svg {
+  width: 48px;
+  height: 48px;
+}
+
+.av-tp-check-circle-stroke {
+  stroke: rgba(255, 255, 255, 0.28);
+  stroke-width: 2.5;
+}
+
+.av-tp-check-path {
+  stroke: #FFFFFF;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: avTpCheckDraw 0.52s 0.14s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.av-tp-status-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #ECFDF5;
+  border: 1px solid #A7F3D0;
+  color: #047857;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+
+.av-tp-title {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #0F172A;
+}
+
+.av-tp-pair-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: #334155;
+  margin-bottom: 16px;
+}
+
+.av-tp-rate-tag {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  color: #0052FF;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.av-tp-amount-panel {
+  background: linear-gradient(135deg, #ECFDF5 0%, #F8FAFC 100%);
+  border: 1px solid #A7F3D0;
+  border-radius: 16px;
+  padding: 16px 14px;
+  margin-bottom: 14px;
+}
+
+.av-tp-amount-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #047857;
+}
+
+.av-tp-amount-val {
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  color: #059669;
+  margin: 6px 0 4px;
+  line-height: 1.1;
+}
+
+.av-tp-amount-sub {
+  font-size: 12px;
+  color: #475569;
+  font-weight: 600;
+}
+
+.av-tp-stats-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.av-tp-stat-cell {
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 10px 12px;
+  text-align: left;
+}
+
+.av-tp-stat-k {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #64748B;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.av-tp-stat-v {
+  display: block;
+  margin-top: 3px;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #0F172A;
+}
+
+.av-tp-done-btn {
+  width: 100%;
+  min-height: 46px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+@keyframes avTpPopIn {
+  from { opacity: 0; transform: scale(0.92) translateY(10px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes avTpPulseRing {
+  0% { transform: scale(0.92); opacity: 0.75; }
+  75% { transform: scale(1.22); opacity: 0; }
+  100% { transform: scale(1.22); opacity: 0; }
+}
+
+@keyframes avTpCheckDraw {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes avTpSparkle {
+  0% { opacity: 0; transform: translateY(10px) scale(0.4); }
+  30% { opacity: 1; transform: translateY(-4px) scale(1.1); }
+  100% { opacity: 0; transform: translateY(-18px) scale(0.6); }
+}
+
+/* ============================================================================
+   MOBILE APP UPGRADE NOTIFICATION MODAL (#modal-app-upgrade)
+   ============================================================================ */
+.av-upg-modal-card {
+  max-width: 440px !important;
+  padding: 22px !important;
+  border-radius: 20px !important;
+  border: 1px solid #BFDBFE !important;
+  background: linear-gradient(180deg, #EFF6FF 0%, #FFFFFF 34%) !important;
+  box-shadow: 0 26px 60px rgba(15, 23, 42, 0.22) !important;
+  position: relative;
+}
+
+.av-upg-header-band {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 12px;
+  padding-right: 26px;
+}
+
+.av-upg-app-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: #FFFFFF;
+  border: 1px solid #DBEAFE;
+  padding: 5px;
+  flex-shrink: 0;
+  box-shadow: 0 8px 18px rgba(0, 82, 255, 0.12);
+}
+
+.av-upg-app-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 9px;
+}
+
+.av-upg-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #0052FF;
+  color: #FFFFFF;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+
+.av-upg-ver-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #ECFDF5;
+  border: 1px solid #A7F3D0;
+  color: #059669;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.av-upg-message {
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #334155;
+}
+
+.av-upg-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.av-upg-dl-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 0;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.av-upg-dl-btn:hover { filter: brightness(1.05); transform: translateY(-1px); }
+.av-upg-dl-btn.is-primary { background: #0052FF; color: #FFFFFF; }
+.av-upg-dl-btn.is-dark { background: #0F172A; color: #FFFFFF; }
+.av-upg-dl-btn small { opacity: 0.85; font-weight: 700; margin-left: 4px; }
+
+.av-upg-later-btn {
+  width: 100%;
+  min-height: 40px;
+  border-radius: 10px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #64748B;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.av-upg-later-btn:hover { background: #F8FAFC; color: #0F172A; }
+
+@media (prefers-reduced-motion: reduce) {
+  .av-tp-modal-card,
+  .av-tp-pulse-ring,
+  .av-tp-particles span,
+  .av-tp-check-path {
+    animation: none !important;
+  }
+  .av-tp-check-path {
+    stroke-dashoffset: 0 !important;
+  }
+}
+
+
 
 
 

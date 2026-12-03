@@ -5,6 +5,7 @@
  */
 require_once dirname(__DIR__) . '/bootstrap.php';
 require_once dirname(__DIR__) . '/lib/wallet_breakdown.php';
+require_once dirname(__DIR__) . '/lib/additional_signals.php';
 
 $admin = requireAdmin();
 $adminId = (string)($admin['id'] ?? '');
@@ -235,6 +236,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $updatedBreakdown = primex_compute_wallet_breakdown($supabase, $userId);
+    if ($amount >= 300.0 && $adjustmentType === 'DEPOSIT' && !$alreadyProcessed) {
+        try {
+            $adjRefId = 'adj_ledger_' . (!empty($lastResult['ledger_id']) ? (string)$lastResult['ledger_id'] : substr(hash('sha256', $idempotencyKey), 0, 20));
+            primex_grant_additional_signals_for_deposit($supabase, $adjRefId, $userId, $amount);
+        } catch (Throwable $e) {}
+    }
     $reportedWallet = $lastResult['wallet_type'] ?? ($rpcSteps[0]['wallet'] ?? $walletType);
     $reportedNewBalance = (float)($lastResult['new_balance'] ?? 0);
     if ($amount < 0) {

@@ -450,6 +450,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     // Archive first, then let the cleanup RPC remove any remaining expired live rows.
     alphavest_archive_expired_signals($supabase);
     try { $supabase->rpc('alphavest_cleanup_signals'); } catch (Throwable $e) {}
+    $ensuredSignals = primex_ensure_daily_and_additional_signals($supabase, false);
     $sigRes = $supabase->select('trading_signals', [
         'status' => 'in.(PUBLISHED,ACTIVE,SCHEDULED)',
         'select' => '*',
@@ -461,10 +462,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         sendError('SUPABASE_QUERY_FAILED', 'Failed to retrieve trading signals: ' . ($sigRes['message'] ?? 'Database error'), 502);
     }
 
-    $rawSignals = is_array($sigRes['data']) ? $sigRes['data'] : [];
+    $rawSignals = is_array($sigRes['data']) ? $sigRes['data'] : $ensuredSignals;
     primex_promote_due_signals($supabase, $rawSignals);
     $adminNow = new DateTime('now', new DateTimeZone('Asia/Karachi'));
     $adminToday = $adminNow->format('Y-m-d');
+    $adminTomorrow = (clone $adminNow)->modify('+1 day')->format('Y-m-d');
     $signals = [];
     foreach ($rawSignals as $signalRow) {
         $sigId = (string)($signalRow['id'] ?? '');
@@ -483,8 +485,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         if ($rawStart !== '') {
             try { $d = new DateTime($rawStart); $d->setTimezone(new DateTimeZone('Asia/Karachi')); $startDay = $d->format('Y-m-d'); } catch (Throwable $e) {}
         }
-        // Normal daily/additional view = today's sessions only. Testing/custom records remain visible.
-        if (!$isTesting && in_array($slot, [1, 2, 3], true) && $startDay !== $adminToday) continue;
+        // Daily/additional view = today's active/upcoming sessions or next-cycle tomorrow schedule. Testing/custom remain visible.
+        if (!$isTesting && in_array($slot, [1, 2, 3], true) && !in_array($startDay, [$adminToday, $adminTomorrow], true)) continue;
+        $signalRow['schedule_day_label'] = ($startDay === $adminToday) ? 'TODAY' : (($startDay === $adminTomorrow) ? 'TOMORROW' : 'HISTORY');
+        $signalRow['published_at_pkt'] = alphavest_pkt_datetime($signalRow['published_at'] ?? $signalRow['scheduled_at'] ?? $signalRow['created_at'] ?? '');
+        $signalRow['expires_at_pkt'] = alphavest_pkt_datetime($signalRow['expires_at'] ?? '');
+        $signalRow['created_at_pkt'] = alphavest_pkt_datetime($signalRow['created_at'] ?? '');
         $signalRow['is_testing'] = $isTesting;
         $signalRow['no_profit'] = $isTesting;
         $signalRow['is_additional'] = $isAdditional;

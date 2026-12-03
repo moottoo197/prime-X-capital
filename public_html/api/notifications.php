@@ -4,6 +4,8 @@
  */
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/lib/notification_reads.php';
+require_once __DIR__ . '/lib/signal_lifecycle.php';
+require_once __DIR__ . '/lib/signal_broadcast.php';
 
 $user = getCurrentUser();
 if (!$user) {
@@ -19,6 +21,9 @@ $supabase = getSupabaseClient();
 $notifications = [];
 
 if ($supabase->isConfigured()) {
+    try {
+        primex_ensure_daily_and_additional_signals($supabase, true);
+    } catch (Throwable $e) {}
     // All notification sources are independent. Fetch them concurrently so the
     // dashboard is not delayed by four sequential Supabase round-trips.
     $batch = $supabase->selectMany([
