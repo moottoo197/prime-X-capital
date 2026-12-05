@@ -208,6 +208,22 @@ if (!function_exists('primex_resolve_sender_for_purpose')) {
             }
         }
 
+        // Single Default Email Mode: overrides all purpose-specific aliases across every service
+        if (!empty($config['single_default_enabled'])) {
+            $singleDefault = strtolower(primex_sanitize_mail_header((string)($config['single_default_email'] ?? '')));
+            if (!filter_var($singleDefault, FILTER_VALIDATE_EMAIL)) {
+                $singleDefault = strtolower(primex_sanitize_mail_header((string)($config['from'] ?? $config['user'] ?? '')));
+            }
+            if (filter_var($singleDefault, FILTER_VALIDATE_EMAIL)) {
+                return [
+                    'email'          => $singleDefault,
+                    'bucket'         => $bucket,
+                    'purpose_key'    => $purposeKey,
+                    'single_default' => true,
+                ];
+            }
+        }
+
         if (!empty($meta['sender_email'])) {
             $overrideSender = strtolower(primex_sanitize_mail_header((string)$meta['sender_email']));
             if (filter_var($overrideSender, FILTER_VALIDATE_EMAIL)) {
@@ -261,15 +277,24 @@ if (!function_exists('primex_load_smtp_config')) {
         $from = primex_env_first(['MAIL_FROM_ADDRESS', 'SMTP_FROM'], $user);
         $fromName = primex_env_first(['MAIL_FROM_NAME', 'SMTP_FROM_NAME'], 'Prime X Capital');
 
+        $singleDefEnabledRaw = strtolower(primex_env_first(['SMTP_SINGLE_DEFAULT_ENABLED'], '0'));
+        $singleDefEnabled = in_array($singleDefEnabledRaw, ['1', 'true', 'yes', 'on'], true);
+        $singleDefEmail = strtolower(primex_sanitize_mail_header(primex_env_first(['SMTP_SINGLE_DEFAULT_EMAIL'], '')));
+        if ($singleDefEmail !== '' && !filter_var($singleDefEmail, FILTER_VALIDATE_EMAIL)) {
+            $singleDefEmail = '';
+        }
+
         $config = [
-            'host'            => primex_env_first(['SMTP_HOST'], 'smtp.hostinger.com'),
-            'port'            => $port,
-            'encryption'      => $encRaw,
-            'user'            => $user,
-            'pass'            => $pass,
-            'from'            => $from,
-            'from_name'       => $fromName,
-            'purpose_senders' => primex_default_purpose_senders(),
+            'host'                   => primex_env_first(['SMTP_HOST'], 'smtp.hostinger.com'),
+            'port'                   => $port,
+            'encryption'             => $encRaw,
+            'user'                   => $user,
+            'pass'                   => $pass,
+            'from'                   => $from,
+            'from_name'              => $fromName,
+            'purpose_senders'        => primex_default_purpose_senders(),
+            'single_default_enabled' => $singleDefEnabled,
+            'single_default_email'   => $singleDefEmail,
         ];
 
         if ($supabase === null && function_exists('getSupabaseClient')) {
@@ -278,7 +303,7 @@ if (!function_exists('primex_load_smtp_config')) {
 
         if ($supabase && $supabase->isConfigured()) {
             $res = $supabase->select('system_settings', [
-                'setting_key' => 'in.(SMTP_HOST,SMTP_PORT,SMTP_ENCRYPTION,SMTP_USER,SMTP_USERNAME,SMTP_PASS,SMTP_PASSWORD,SMTP_FROM,MAIL_FROM_ADDRESS,SMTP_FROM_NAME,MAIL_FROM_NAME,SMTP_PURPOSE_SENDERS)'
+                'setting_key' => 'in.(SMTP_HOST,SMTP_PORT,SMTP_ENCRYPTION,SMTP_USER,SMTP_USERNAME,SMTP_PASS,SMTP_PASSWORD,SMTP_FROM,MAIL_FROM_ADDRESS,SMTP_FROM_NAME,MAIL_FROM_NAME,SMTP_PURPOSE_SENDERS,SMTP_SINGLE_DEFAULT_ENABLED,SMTP_SINGLE_DEFAULT_EMAIL)'
             ]);
             if (!empty($res['success']) && is_array($res['data'])) {
                 $map = [];
@@ -322,11 +347,22 @@ if (!function_exists('primex_load_smtp_config')) {
                 if (isset($map['SMTP_PURPOSE_SENDERS'])) {
                     $config['purpose_senders'] = primex_load_purpose_senders((string)$map['SMTP_PURPOSE_SENDERS']);
                 }
+                if (isset($map['SMTP_SINGLE_DEFAULT_ENABLED'])) {
+                    $rawFlag = strtolower(trim((string)$map['SMTP_SINGLE_DEFAULT_ENABLED']));
+                    $config['single_default_enabled'] = in_array($rawFlag, ['1', 'true', 'yes', 'on'], true);
+                }
+                if (isset($map['SMTP_SINGLE_DEFAULT_EMAIL'])) {
+                    $candSingle = strtolower(primex_sanitize_mail_header((string)$map['SMTP_SINGLE_DEFAULT_EMAIL']));
+                    $config['single_default_email'] = ($candSingle !== '' && filter_var($candSingle, FILTER_VALIDATE_EMAIL)) ? $candSingle : '';
+                }
             }
         }
 
         if ($config['from'] === '' && filter_var($config['user'], FILTER_VALIDATE_EMAIL)) {
             $config['from'] = $config['user'];
+        }
+        if ($config['single_default_enabled'] && $config['single_default_email'] === '' && filter_var($config['from'], FILTER_VALIDATE_EMAIL)) {
+            $config['single_default_email'] = strtolower($config['from']);
         }
         if ($config['port'] === 465 && $config['encryption'] === 'tls') {
             $config['encryption'] = 'ssl';

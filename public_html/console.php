@@ -391,26 +391,32 @@ $loadAllSettings = static function () use ($supabase): array {
         JSON_UNESCAPED_SLASHES
     );
 
+    $envSingleDefEnabledRaw = strtolower(primex_env_first(['SMTP_SINGLE_DEFAULT_ENABLED'], '0'));
+    $envSingleDefEnabled = in_array($envSingleDefEnabledRaw, ['1', 'true', 'yes', 'on'], true) ? '1' : '0';
+    $envSingleDefEmail = strtolower(primex_sanitize_mail_header(primex_env_first(['SMTP_SINGLE_DEFAULT_EMAIL'], '')));
+
     $map = [
-        'FEATURE_LANGUAGE_ENABLED' => '1',
-        'MAINTENANCE_MODE'         => '0',
-        'SMTP_HOST'                => $envHost,
-        'SMTP_PORT'                => $envPort,
-        'SMTP_ENCRYPTION'          => $envEnc,
-        'SMTP_USER'                => $envUser,
-        'SMTP_PASS'                => $envPass,
-        'SMTP_FROM'                => $envFrom,
-        'SMTP_FROM_NAME'           => $envName,
-        'SMTP_PURPOSE_SENDERS'     => $defaultPurposeSendersJson ?: '{}',
-        'APP_MOBILE_BUILDS_META'   => '{}',
-        'APP_UPGRADE_NOTICE'       => '{}',
-        'APP_URL'                  => function_exists('primex_app_url') ? primex_app_url() : 'https://prime-x-capital.com',
-        '_env_smtp_configured'     => ($envPass !== '' && $envUser !== '') ? '1' : '0',
+        'FEATURE_LANGUAGE_ENABLED'    => '1',
+        'MAINTENANCE_MODE'            => '0',
+        'SMTP_HOST'                   => $envHost,
+        'SMTP_PORT'                   => $envPort,
+        'SMTP_ENCRYPTION'             => $envEnc,
+        'SMTP_USER'                   => $envUser,
+        'SMTP_PASS'                   => $envPass,
+        'SMTP_FROM'                   => $envFrom,
+        'SMTP_FROM_NAME'              => $envName,
+        'SMTP_PURPOSE_SENDERS'        => $defaultPurposeSendersJson ?: '{}',
+        'SMTP_SINGLE_DEFAULT_ENABLED' => $envSingleDefEnabled,
+        'SMTP_SINGLE_DEFAULT_EMAIL'   => $envSingleDefEmail,
+        'APP_MOBILE_BUILDS_META'      => '{}',
+        'APP_UPGRADE_NOTICE'          => '{}',
+        'APP_URL'                     => function_exists('primex_app_url') ? primex_app_url() : 'https://prime-x-capital.com',
+        '_env_smtp_configured'        => ($envPass !== '' && $envUser !== '') ? '1' : '0',
     ];
 
     if ($supabase->isConfigured()) {
         $res = $supabase->select('system_settings', [
-            'setting_key' => 'in.(FEATURE_LANGUAGE_ENABLED,MAINTENANCE_MODE,SMTP_HOST,SMTP_PORT,SMTP_ENCRYPTION,SMTP_USER,SMTP_USERNAME,SMTP_PASS,SMTP_PASSWORD,SMTP_FROM,MAIL_FROM_ADDRESS,SMTP_FROM_NAME,MAIL_FROM_NAME,SMTP_PURPOSE_SENDERS,APP_MOBILE_BUILDS_META,APP_UPGRADE_NOTICE)'
+            'setting_key' => 'in.(FEATURE_LANGUAGE_ENABLED,MAINTENANCE_MODE,SMTP_HOST,SMTP_PORT,SMTP_ENCRYPTION,SMTP_USER,SMTP_USERNAME,SMTP_PASS,SMTP_PASSWORD,SMTP_FROM,MAIL_FROM_ADDRESS,SMTP_FROM_NAME,MAIL_FROM_NAME,SMTP_PURPOSE_SENDERS,SMTP_SINGLE_DEFAULT_ENABLED,SMTP_SINGLE_DEFAULT_EMAIL,APP_MOBILE_BUILDS_META,APP_UPGRADE_NOTICE)'
         ]);
         if (!empty($res['success']) && is_array($res['data'])) {
             $aliasMap = [
@@ -426,7 +432,7 @@ $loadAllSettings = static function () use ($supabase): array {
                 if ($k === '' || !isset($map[$k])) {
                     continue;
                 }
-                if (in_array($k, ['FEATURE_LANGUAGE_ENABLED', 'MAINTENANCE_MODE', 'SMTP_PURPOSE_SENDERS', 'APP_MOBILE_BUILDS_META', 'APP_UPGRADE_NOTICE'], true)) {
+                if (in_array($k, ['FEATURE_LANGUAGE_ENABLED', 'MAINTENANCE_MODE', 'SMTP_PURPOSE_SENDERS', 'SMTP_SINGLE_DEFAULT_ENABLED', 'SMTP_SINGLE_DEFAULT_EMAIL', 'APP_MOBILE_BUILDS_META', 'APP_UPGRADE_NOTICE'], true)) {
                     $map[$k] = $v;
                 } elseif (trim($v) !== '' && !primex_is_placeholder_secret($v)) {
                     $map[$k] = $v;
@@ -535,22 +541,37 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             }
         } elseif ($action === 'save_purpose_senders') {
             $consolePage = 'smtp';
+            $existingCfg = $loadAllSettings();
             $defs = primex_purpose_sender_definitions();
             $defaults = primex_default_purpose_senders();
+            $existingSenders = primex_load_purpose_senders((string)($existingCfg['SMTP_PURPOSE_SENDERS'] ?? ''));
             $resetRequested = !empty($_POST['reset_defaults']);
-            $updatedMap = $defaults;
+            $singleDefaultEnabled = !$resetRequested && !empty($_POST['single_default_enabled']);
+            $singleDefaultEmail = strtolower(primex_sanitize_mail_header((string)($_POST['single_default_email'] ?? '')));
+            $updatedMap = $resetRequested ? $defaults : $existingSenders;
             $validationErr = '';
 
-            if (!$resetRequested) {
-                foreach ($defs as $bucket => $def) {
-                    $fieldVal = strtolower(primex_sanitize_mail_header((string)($_POST['sender_' . $bucket] ?? '')));
-                    if ($fieldVal === '') {
-                        $updatedMap[$bucket] = (string)$def['default'];
-                    } elseif (!filter_var($fieldVal, FILTER_VALIDATE_EMAIL)) {
-                        $validationErr = 'Invalid email format for "' . (string)$def['label'] . '": ' . $fieldVal;
-                        break;
-                    } else {
-                        $updatedMap[$bucket] = $fieldVal;
+            if ($resetRequested) {
+                $singleDefaultEnabled = false;
+                $singleDefaultEmail = '';
+            } elseif ($singleDefaultEnabled) {
+                if ($singleDefaultEmail === '' || !filter_var($singleDefaultEmail, FILTER_VALIDATE_EMAIL)) {
+                    $validationErr = 'Please enter a valid Single Default Email address before enabling Single Default mode.';
+                }
+            } else {
+                if ($singleDefaultEmail !== '' && !filter_var($singleDefaultEmail, FILTER_VALIDATE_EMAIL)) {
+                    $validationErr = 'Invalid Single Default Email address format: ' . $singleDefaultEmail;
+                } else {
+                    foreach ($defs as $bucket => $def) {
+                        $fieldVal = strtolower(primex_sanitize_mail_header((string)($_POST['sender_' . $bucket] ?? '')));
+                        if ($fieldVal === '') {
+                            $updatedMap[$bucket] = (string)$def['default'];
+                        } elseif (!filter_var($fieldVal, FILTER_VALIDATE_EMAIL)) {
+                            $validationErr = 'Invalid email format for "' . (string)$def['label'] . '": ' . $fieldVal;
+                            break;
+                        } else {
+                            $updatedMap[$bucket] = $fieldVal;
+                        }
                     }
                 }
             }
@@ -558,22 +579,43 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             if ($validationErr !== '') {
                 $flashErr = $validationErr;
             } else {
-                $up = $supabase->upsert('system_settings', [[
-                    'setting_key'   => 'SMTP_PURPOSE_SENDERS',
-                    'setting_value' => json_encode($updatedMap, JSON_UNESCAPED_SLASHES),
-                    'description'   => 'Purpose-based outbound sender addresses (Hostinger aliases)',
-                    'updated_at'    => $now,
-                ]], 'setting_key');
+                $rowsToSave = [
+                    [
+                        'setting_key'   => 'SMTP_PURPOSE_SENDERS',
+                        'setting_value' => json_encode($updatedMap, JSON_UNESCAPED_SLASHES),
+                        'description'   => 'Purpose-based outbound sender addresses (Hostinger aliases)',
+                        'updated_at'    => $now,
+                    ],
+                    [
+                        'setting_key'   => 'SMTP_SINGLE_DEFAULT_ENABLED',
+                        'setting_value' => $singleDefaultEnabled ? '1' : '0',
+                        'description'   => 'Override all purpose-specific sender emails with a single default email',
+                        'updated_at'    => $now,
+                    ],
+                    [
+                        'setting_key'   => 'SMTP_SINGLE_DEFAULT_EMAIL',
+                        'setting_value' => $singleDefaultEmail,
+                        'description'   => 'Single default outbound sender email used across all services when enabled',
+                        'updated_at'    => $now,
+                    ],
+                ];
+                $up = $supabase->upsert('system_settings', $rowsToSave, 'setting_key');
                 if (!empty($up['success'])) {
-                    $flashOk = $resetRequested
-                        ? 'Purpose-based sender addresses restored to Prime X Capital defaults.'
-                        : 'Purpose-based sender addresses saved. Outbound verification, security, password, withdrawal, and notification emails will route via their assigned addresses.';
-                    primex_record_log('ADMIN', 'CONSOLE_PURPOSE_SENDERS_UPDATED', 'Updated purpose-based SMTP sender addresses via /console', [
-                        'reset_defaults' => $resetRequested,
-                        'senders_count'  => count($updatedMap),
+                    if ($resetRequested) {
+                        $flashOk = 'Purpose-based sender addresses restored to Prime X Capital defaults and Single Default mode disabled.';
+                    } elseif ($singleDefaultEnabled) {
+                        $flashOk = 'Single Default Email mode is now ACTIVE (' . $singleDefaultEmail . '). All 8 service-specific sender addresses are disabled and all verification, security, password, withdrawal, and notification emails will send strictly from ' . $singleDefaultEmail . '.';
+                    } else {
+                        $flashOk = 'Purpose-based sender addresses saved. Single Default mode is OFF — each service routes through its assigned sender email.';
+                    }
+                    primex_record_log('ADMIN', 'CONSOLE_PURPOSE_SENDERS_UPDATED', 'Updated SMTP sender routing settings via /console', [
+                        'reset_defaults'         => $resetRequested,
+                        'single_default_enabled' => $singleDefaultEnabled,
+                        'single_default_email'   => $singleDefaultEmail,
+                        'senders_count'          => count($updatedMap),
                     ], 'INFO', $adminId, $adminEmail);
                 } else {
-                    $flashErr = 'Unable to save purpose sender addresses: ' . ($up['message'] ?? 'Database error');
+                    $flashErr = 'Unable to save sender settings: ' . ($up['message'] ?? 'Database error');
                 }
             }
         } elseif ($action === 'send_test_email') {
@@ -938,6 +980,9 @@ if (!in_array($smtpStatus, ['ALL', 'SENT', 'FAILED'], true)) {
 }
 $purposeSendersMap = primex_load_purpose_senders((string)($cfg['SMTP_PURPOSE_SENDERS'] ?? ''));
 $purposeSenderDefs = primex_purpose_sender_definitions();
+$singleDefaultEnabled = in_array(strtolower(trim((string)($cfg['SMTP_SINGLE_DEFAULT_ENABLED'] ?? '0'))), ['1', 'true', 'yes', 'on'], true);
+$singleDefaultEmail = strtolower(trim((string)($cfg['SMTP_SINGLE_DEFAULT_EMAIL'] ?? '')));
+$singleDefaultInputVal = $singleDefaultEmail !== '' ? $singleDefaultEmail : strtolower(trim((string)($cfg['SMTP_FROM'] ?: $cfg['SMTP_USER'])));
 
 $smtpAnalytics = function_exists('primex_compute_smtp_analytics')
     ? primex_compute_smtp_analytics($smtpRange, $smtpPurpose, $smtpStatus, 100)
@@ -1374,13 +1419,35 @@ foreach ($storeFootprint as $sf) {
     }
 
     /* Purpose Sender Grid & Report Charts */
+    .single-default-banner{
+      background:var(--surface);border:1.5px solid var(--border-strong);border-radius:14px;
+      padding:15px 16px;margin-bottom:16px;transition:border-color .18s, background .18s, box-shadow .18s;
+    }
+    .single-default-banner.is-active{
+      background:linear-gradient(135deg,#ECFDF5 0%,#FFFFFF 72%);
+      border-color:#6EE7B7;box-shadow:0 8px 20px rgba(5,150,105,.08);
+    }
+    .single-default-head{
+      display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+    }
+    .single-default-row{
+      display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid rgba(15,23,42,.08);
+    }
+    .single-default-row input{
+      flex:1 1 240px;min-height:42px;padding:8px 12px;border:1px solid var(--border-strong);border-radius:10px;
+      font-size:13.5px;font-family:"JetBrains Mono",monospace;color:var(--text);background:#FFF;outline:none;
+    }
+    .single-default-row input:focus{border-color:var(--emerald);box-shadow:0 0 0 3px rgba(5,150,105,.12)}
     .sender-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}
-    .sender-item{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 14px;transition:border-color .15s}
+    .sender-item{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 14px;transition:border-color .15s, opacity .18s, background .18s}
     .sender-item:hover{border-color:#93C5FD}
+    .sender-item.is-disabled{opacity:.56;background:#F1F5F9;border-color:#E2E8F0}
+    .sender-item.is-disabled:hover{border-color:#E2E8F0}
     .sender-item label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:800;color:var(--text);margin-bottom:4px}
     .sender-desc{font-size:11.5px;color:var(--muted);margin:0 0 8px;line-height:1.4}
     .sender-item input{width:100%;min-height:40px;padding:7px 11px;border:1px solid var(--border-strong);border-radius:9px;font-size:13px;font-family:"JetBrains Mono",monospace;color:var(--text);background:#FFF;outline:none}
     .sender-item input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(37,99,235,.10)}
+    .sender-item input:disabled{background:#E2E8F0;color:#64748B;cursor:not-allowed;border-color:#CBD5E1}
 
     .period-tabs{display:inline-flex;align-items:center;gap:4px;padding:4px;background:var(--surface);border:1px solid var(--border);border-radius:11px}
     .period-tab{min-height:34px;padding:0 13px;border:0;border-radius:8px;background:transparent;color:var(--text-sec);font-size:12.5px;font-weight:700;font-family:inherit;cursor:pointer;transition:all .15s}
@@ -1625,14 +1692,15 @@ foreach ($storeFootprint as $sf) {
             <div class="inline-row">
               <input id="test-to" name="test_to" type="email" required value="<?= primex_console_h($currentUser['email'] ?? '') ?>" placeholder="recipient@domain.com">
               <select name="test_purpose" aria-label="Sender Purpose Alias" style="min-height:44px;padding:8px 12px;border:1px solid var(--border-strong);border-radius:11px;font-size:13px;font-family:inherit;background:#FFF;color:var(--text);">
-                <option value="smtp_test">No-Reply Test (<?= primex_console_h($purposeSendersMap['noreply'] ?? 'noreply@prime-x-capital.com') ?>)</option>
-                <option value="signup_otp">Verification (<?= primex_console_h($purposeSendersMap['verification'] ?? 'verification@prime-x-capital.com') ?>)</option>
-                <option value="login_otp">Security / Login (<?= primex_console_h($purposeSendersMap['security'] ?? 'security@prime-x-capital.com') ?>)</option>
-                <option value="forgot_password">Password Reset (<?= primex_console_h($purposeSendersMap['password'] ?? 'password@prime-x-capital.com') ?>)</option>
-                <option value="forgot_pin">Withdrawal / PIN (<?= primex_console_h($purposeSendersMap['withdrawal'] ?? 'withdrawal@prime-x-capital.com') ?>)</option>
-                <option value="deposit_status">Notifications (<?= primex_console_h($purposeSendersMap['notifications'] ?? 'notifications@prime-x-capital.com') ?>)</option>
-                <option value="support_reply">Support (<?= primex_console_h($purposeSendersMap['support'] ?? 'support@prime-x-capital.com') ?>)</option>
-                <option value="admin_notification">Admin Alerts (<?= primex_console_h($purposeSendersMap['admin'] ?? 'admin@prime-x-capital.com') ?>)</option>
+                <?php $sdNote = $singleDefaultEnabled ? ('Single Default: ' . ($singleDefaultEmail ?: $cfg['SMTP_FROM'])) : ''; ?>
+                <option value="smtp_test">No-Reply Test (<?= primex_console_h($sdNote ?: ($purposeSendersMap['noreply'] ?? 'noreply@prime-x-capital.com')) ?>)</option>
+                <option value="signup_otp">Verification (<?= primex_console_h($sdNote ?: ($purposeSendersMap['verification'] ?? 'verification@prime-x-capital.com')) ?>)</option>
+                <option value="login_otp">Security / Login (<?= primex_console_h($sdNote ?: ($purposeSendersMap['security'] ?? 'security@prime-x-capital.com')) ?>)</option>
+                <option value="forgot_password">Password Reset (<?= primex_console_h($sdNote ?: ($purposeSendersMap['password'] ?? 'password@prime-x-capital.com')) ?>)</option>
+                <option value="forgot_pin">Withdrawal / PIN (<?= primex_console_h($sdNote ?: ($purposeSendersMap['withdrawal'] ?? 'withdrawal@prime-x-capital.com')) ?>)</option>
+                <option value="deposit_status">Notifications (<?= primex_console_h($sdNote ?: ($purposeSendersMap['notifications'] ?? 'notifications@prime-x-capital.com')) ?>)</option>
+                <option value="support_reply">Support (<?= primex_console_h($sdNote ?: ($purposeSendersMap['support'] ?? 'support@prime-x-capital.com')) ?>)</option>
+                <option value="admin_notification">Admin Alerts (<?= primex_console_h($sdNote ?: ($purposeSendersMap['admin'] ?? 'admin@prime-x-capital.com')) ?>)</option>
               </select>
               <button type="submit" class="btn btn-soft">Send Test Email</button>
             </div>
@@ -1640,14 +1708,14 @@ foreach ($storeFootprint as $sf) {
         </div>
       </section>
 
-      <!-- Purpose-Based Sender Addresses (Hostinger Aliases) -->
+      <!-- Purpose-Based Sender Addresses (Hostinger Aliases) & Single Default Override -->
       <section class="card" style="margin-top:18px;" aria-label="Purpose-Based Sender Addresses">
         <div class="card-head">
           <div>
-            <h3>Purpose-Based Sender Addresses (Hostinger Aliases)</h3>
-            <p class="card-sub">Assign dedicated sender email addresses per transactional category. Supports Hostinger email aliases on your authenticated SMTP mailbox.</p>
+            <h3>Sender Routing &amp; Single Default Email</h3>
+            <p class="card-sub">Use one single default email for every service, or configure dedicated Hostinger alias addresses per category below.</p>
           </div>
-          <span class="status-dot st-blue"><i></i>8 Email Categories</span>
+          <span id="sender-mode-badge" class="status-dot <?= $singleDefaultEnabled ? 'st-ok' : 'st-blue' ?>"><i></i><?= $singleDefaultEnabled ? 'Single Default Active' : '8 Email Categories' ?></span>
         </div>
 
         <form method="post" action="/console?page=smtp" autocomplete="off">
@@ -1655,24 +1723,52 @@ foreach ($storeFootprint as $sf) {
           <input type="hidden" name="action" value="save_purpose_senders">
           <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
 
-          <div class="sender-grid">
+          <div id="single-default-banner" class="single-default-banner <?= $singleDefaultEnabled ? 'is-active' : '' ?>">
+            <div class="single-default-head">
+              <div style="min-width:0;flex:1 1 260px;">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <strong style="font-size:13.5px;color:var(--text);">Use Single Default Email for All Services</strong>
+                  <span id="single-default-state-pill" class="mono" style="font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;<?= $singleDefaultEnabled ? 'background:#D1FAE5;color:#065F46;' : 'background:#E2E8F0;color:#475569;' ?>">
+                    <?= $singleDefaultEnabled ? 'ACTIVE · OTHERS DISABLED' : 'OFF' ?>
+                  </span>
+                </div>
+                <p style="margin:4px 0 0;font-size:12px;color:var(--muted);line-height:1.45;">
+                  When enabled, all 8 service-specific emails below are disabled and only this single default email is used for verification, login, password reset, withdrawal PIN, notifications, support, and admin emails.
+                </p>
+              </div>
+              <label class="switch" aria-label="Toggle Single Default Email for All Services">
+                <input id="toggle-single-default" type="checkbox" name="single_default_enabled" value="1" <?= $singleDefaultEnabled ? 'checked' : '' ?> onchange="syncSingleDefaultMode(this.checked)">
+                <span class="track"></span>
+              </label>
+            </div>
+
+            <div class="single-default-row">
+              <label for="single-default-email" style="font-size:12px;font-weight:800;color:var(--text-sec);white-space:nowrap;">Default Sender Email:</label>
+              <input id="single-default-email" name="single_default_email" type="email" <?= $singleDefaultEnabled ? 'required' : '' ?> value="<?= primex_console_h($singleDefaultInputVal) ?>" placeholder="no-reply@prime-x-capital.com">
+              <button type="submit" class="btn btn-primary btn-sm">Apply Default Mode</button>
+            </div>
+          </div>
+
+          <div class="sender-grid" id="purpose-sender-grid">
             <?php foreach ($purposeSenderDefs as $sBucket => $sDef):
               $curSender = $purposeSendersMap[$sBucket] ?? $sDef['default'];
             ?>
-              <div class="sender-item">
+              <div class="sender-item <?= $singleDefaultEnabled ? 'is-disabled' : '' ?>">
                 <label for="sender-<?= primex_console_h($sBucket) ?>">
                   <span><?= primex_console_h($sDef['label']) ?></span>
-                  <span class="mono" style="font-size:10.5px;color:var(--accent);"><?= primex_console_h(strtoupper($sBucket)) ?></span>
+                  <span class="mono sender-bucket-tag" data-bucket="<?= primex_console_h(strtoupper($sBucket)) ?>" style="font-size:10.5px;color:<?= $singleDefaultEnabled ? 'var(--muted)' : 'var(--accent)' ?>;">
+                    <?= $singleDefaultEnabled ? 'DISABLED' : primex_console_h(strtoupper($sBucket)) ?>
+                  </span>
                 </label>
                 <p class="sender-desc"><?= primex_console_h($sDef['description']) ?></p>
-                <input id="sender-<?= primex_console_h($sBucket) ?>" name="sender_<?= primex_console_h($sBucket) ?>" type="email" required value="<?= primex_console_h($curSender) ?>" placeholder="<?= primex_console_h($sDef['default']) ?>">
+                <input class="sender-purpose-input" id="sender-<?= primex_console_h($sBucket) ?>" name="sender_<?= primex_console_h($sBucket) ?>" type="email" required <?= $singleDefaultEnabled ? 'disabled' : '' ?> value="<?= primex_console_h($curSender) ?>" placeholder="<?= primex_console_h($sDef['default']) ?>">
               </div>
             <?php endforeach; ?>
           </div>
 
           <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-            <button type="submit" class="btn btn-primary" style="flex:1 1 240px;">Save Purpose Sender Addresses</button>
-            <button type="submit" name="reset_defaults" value="1" class="btn" onclick="return confirm('Reset all 8 purpose-based sender addresses back to Prime X Capital defaults?');">Reset to Defaults</button>
+            <button type="submit" class="btn btn-primary" style="flex:1 1 240px;">Save Sender Configuration</button>
+            <button type="submit" name="reset_defaults" value="1" class="btn" onclick="return confirm('Disable Single Default mode and reset all 8 purpose-based sender addresses back to Prime X Capital defaults?');">Reset to Defaults</button>
           </div>
         </form>
       </section>
@@ -3436,6 +3532,41 @@ foreach ($storeFootprint as $sf) {
 
       box.appendChild(left);
       box.appendChild(right);
+    }
+
+    function syncSingleDefaultMode(isEnabled) {
+      var banner = document.getElementById('single-default-banner');
+      var pill = document.getElementById('single-default-state-pill');
+      var badge = document.getElementById('sender-mode-badge');
+      var defInput = document.getElementById('single-default-email');
+      var items = document.querySelectorAll('#purpose-sender-grid .sender-item');
+      var inputs = document.querySelectorAll('#purpose-sender-grid .sender-purpose-input');
+      var tags = document.querySelectorAll('#purpose-sender-grid .sender-bucket-tag');
+
+      if (banner) banner.classList.toggle('is-active', !!isEnabled);
+      if (defInput) defInput.required = !!isEnabled;
+      if (pill) {
+        pill.textContent = isEnabled ? 'ACTIVE · OTHERS DISABLED' : 'OFF';
+        pill.style.background = isEnabled ? '#D1FAE5' : '#E2E8F0';
+        pill.style.color = isEnabled ? '#065F46' : '#475569';
+      }
+      if (badge) {
+        badge.className = 'status-dot ' + (isEnabled ? 'st-ok' : 'st-blue');
+        while (badge.firstChild) badge.removeChild(badge.firstChild);
+        badge.appendChild(document.createElement('i'));
+        badge.appendChild(document.createTextNode(isEnabled ? 'Single Default Active' : '8 Email Categories'));
+      }
+      for (var i = 0; i < items.length; i++) {
+        items[i].classList.toggle('is-disabled', !!isEnabled);
+      }
+      for (var j = 0; j < inputs.length; j++) {
+        inputs[j].disabled = !!isEnabled;
+      }
+      for (var k = 0; k < tags.length; k++) {
+        var orig = tags[k].getAttribute('data-bucket') || '';
+        tags[k].textContent = isEnabled ? 'DISABLED' : orig;
+        tags[k].style.color = isEnabled ? 'var(--muted)' : 'var(--accent)';
+      }
     }
   </script>
 </body>
