@@ -31,8 +31,7 @@ if (!$supabase->isConfigured()) {
 }
 
 // Check existing account before dispatching OTP
-$existing = $supabase->select('profiles', ['email' => 'eq.' . $email, 'limit' => '1']);
-if (($existing['success'] && !empty($existing['data'][0])) || primex_find_profile_by_email($supabase, $email) !== null) {
+if (primex_find_profile_by_email($supabase, $email) !== null) {
     sendError('EMAIL_EXISTS', 'An account with this email already exists. Please log in.', 409);
 }
 

@@ -1,5 +1,5 @@
-const CACHE_NAME = "primex-static-v140_signals_console_apps";
-const STATIC_ASSETS = ["/", "/offline.html", "/assets/css/app.css?v=20261202_v140_signals_console_apps", "/assets/js/app.js?v=20261202_v140_signals_console_apps", "/assets/js/chart.js?v=20261202_v140_signals_console_apps", "/assets/js/3d-engine.js?v=20261202_v140_signals_console_apps"];
+const CACHE_NAME = "primex-static-v141_auth_smtp_reports";
+const STATIC_ASSETS = ["/", "/offline.html", "/assets/css/app.css?v=20261204_v141_auth_smtp_reports", "/assets/js/app.js?v=20261204_v141_auth_smtp_reports", "/assets/js/chart.js?v=20261204_v141_auth_smtp_reports", "/assets/js/3d-engine.js?v=20261204_v141_auth_smtp_reports"];
 
 function fallbackResponse(req) {
   return caches.match(req).then(cached => cached || caches.match("/offline.html")).then(res => {

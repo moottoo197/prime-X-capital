@@ -26,22 +26,27 @@ if (!function_exists('primex_email_purpose_catalog')) {
     function primex_email_purpose_catalog(): array {
         return [
             'signup_otp'             => 'Sign-Up Verification OTP',
-            'security_otp_pin'       => 'Withdrawal PIN OTP',
-            'security_otp_password'  => 'Password OTP (Reset / Change)',
-            'security_otp_email'     => 'Email Update OTP',
+            'verify_email_link'      => 'Email Verification Link',
+            'login_otp'              => 'Login Verification Code',
+            'security_otp_email'     => 'Email Update Verification',
+            'new_device_alert'       => 'New Device Login Alert',
+            'security_alert'         => 'Account Security Alert',
             'security_otp_other'     => 'Security Verification OTP',
+            'security_otp_password'  => 'Password Reset / Change OTP',
+            'reset_password_link'    => 'Password Reset Link',
+            'password_changed'       => 'Password Changed Confirmation',
+            'security_otp_pin'       => 'Withdrawal PIN Verification',
+            'withdrawal_requested'   => 'Withdrawal Confirmation',
+            'withdrawal_status'      => 'Withdrawal Status Notification',
+            'deposit_requested'      => 'Deposit Request Notification',
+            'deposit_status'         => 'Deposit Status Notification',
+            'kyc_status'             => 'KYC Verification Status',
             'signal_live'            => 'Live Signal Broadcast',
             'signal_additional_live' => 'Additional Signal Live Alert',
-            'deposit_requested'      => 'Deposit Request Confirmation',
-            'deposit_status'         => 'Deposit Approved / Declined',
-            'withdrawal_requested'   => 'Withdrawal Request Confirmation',
-            'withdrawal_status'      => 'Withdrawal Approved / Refunded',
-            'kyc_status'             => 'KYC Verification Status',
-            'password_changed'       => 'Password Changed Security Alert',
-            'reset_password_link'    => 'Password Reset Link',
-            'verify_email_link'      => 'Email Verification Link',
+            'support_reply'          => 'Support & User Replies',
+            'admin_notification'     => 'Administrator Notification',
             'smtp_test'              => 'Console / Admin SMTP Test',
-            'transactional_other'    => 'Other Transactional Email',
+            'transactional_other'    => 'Automated System Email',
         ];
     }
 }
@@ -55,27 +60,42 @@ if (!function_exists('primex_normalize_purpose_key')) {
         $aliases = [
             'signup_otp'             => 'signup_otp',
             'signup_code'            => 'signup_otp',
-            'change_pin'             => 'security_otp_pin',
-            'forgot_pin'             => 'security_otp_pin',
-            'security_otp_pin'       => 'security_otp_pin',
+            'register'               => 'signup_otp',
+            'verify_email_link'      => 'verify_email_link',
+            'verify_email'           => 'verify_email_link',
+            'login_otp'              => 'login_otp',
+            'login_code'             => 'login_otp',
+            'change_email'           => 'security_otp_email',
+            'security_otp_email'     => 'security_otp_email',
+            'new_device_alert'       => 'new_device_alert',
+            'new_device'             => 'new_device_alert',
+            'security_alert'         => 'security_alert',
+            'security_otp_other'     => 'security_otp_other',
             'change_password'        => 'security_otp_password',
             'forgot_password'        => 'security_otp_password',
             'security_otp_password'  => 'security_otp_password',
-            'change_email'           => 'security_otp_email',
-            'security_otp_email'     => 'security_otp_email',
-            'security_otp_other'     => 'security_otp_other',
-            'signal_live'            => 'signal_live',
-            'signal_additional_live' => 'signal_additional_live',
+            'reset_password_link'    => 'reset_password_link',
+            'reset_password'         => 'reset_password_link',
+            'password_changed'       => 'password_changed',
+            'change_pin'             => 'security_otp_pin',
+            'forgot_pin'             => 'security_otp_pin',
+            'security_otp_pin'       => 'security_otp_pin',
+            'withdrawal_requested'   => 'withdrawal_requested',
+            'confirm_withdrawal'     => 'withdrawal_requested',
+            'withdrawal_status'      => 'withdrawal_status',
             'deposit_requested'      => 'deposit_requested',
             'deposit_status'         => 'deposit_status',
-            'withdrawal_requested'   => 'withdrawal_requested',
-            'withdrawal_status'      => 'withdrawal_status',
             'kyc_status'             => 'kyc_status',
-            'password_changed'       => 'password_changed',
-            'reset_password_link'    => 'reset_password_link',
-            'verify_email_link'      => 'verify_email_link',
+            'signal_live'            => 'signal_live',
+            'signal_additional_live' => 'signal_additional_live',
+            'support_reply'          => 'support_reply',
+            'support_ticket'         => 'support_reply',
+            'support'                => 'support_reply',
+            'admin_notification'     => 'admin_notification',
+            'admin'                  => 'admin_notification',
             'smtp_test'              => 'smtp_test',
             'transactional_other'    => 'transactional_other',
+            'noreply'                => 'transactional_other',
         ];
         return $aliases[$k] ?? null;
     }
@@ -91,13 +111,25 @@ if (!function_exists('primex_infer_email_purpose')) {
 
         $s = strtolower(trim($subject));
         $key = 'transactional_other';
-        if (strpos($s, 'sign-up verification') !== false || strpos($s, 'signup verification') !== false) {
+        if (strpos($s, 'verify your prime x capital account') !== false || strpos($s, 'sign-up verification') !== false || strpos($s, 'signup verification') !== false) {
             $key = 'signup_otp';
-        } elseif (strpos($s, 'withdrawal pin') !== false) {
+        } elseif (strpos($s, 'confirm your prime x capital email') !== false) {
+            $key = 'verify_email_link';
+        } elseif (strpos($s, 'your prime x capital login code') !== false) {
+            $key = 'login_otp';
+        } elseif (strpos($s, 'new device login alert') !== false) {
+            $key = 'new_device_alert';
+        } elseif (strpos($s, 'important security notification') !== false) {
+            $key = 'security_alert';
+        } elseif (strpos($s, 'withdrawal pin') !== false || strpos($s, 'confirm your withdrawal pin change') !== false) {
             $key = 'security_otp_pin';
-        } elseif (strpos($s, 'password reset verification') !== false || strpos($s, 'login password change') !== false) {
+        } elseif (strpos($s, 'password reset verification') !== false || strpos($s, 'login password change') !== false || strpos($s, 'password change verification') !== false) {
             $key = 'security_otp_password';
-        } elseif (strpos($s, 'email address update') !== false) {
+        } elseif (strpos($s, 'reset your prime x capital password') !== false) {
+            $key = 'reset_password_link';
+        } elseif (strpos($s, 'password was changed') !== false) {
+            $key = 'password_changed';
+        } elseif (strpos($s, 'email address update') !== false || strpos($s, 'confirm your email address change') !== false) {
             $key = 'security_otp_email';
         } elseif (strpos($s, 'verification code') !== false) {
             $key = 'security_otp_other';
@@ -109,23 +141,17 @@ if (!function_exists('primex_infer_email_purpose')) {
             $key = 'deposit_requested';
         } elseif (strpos($s, 'deposit confirmed') !== false || strpos($s, 'deposit request update') !== false) {
             $key = 'deposit_status';
-        } elseif (strpos($s, 'withdrawal request received') !== false) {
+        } elseif (strpos($s, 'withdrawal confirmation') !== false || strpos($s, 'withdrawal request received') !== false) {
             $key = 'withdrawal_requested';
         } elseif (strpos($s, 'withdrawal approved') !== false || strpos($s, 'withdrawal request update') !== false) {
             $key = 'withdrawal_status';
         } elseif (strpos($s, 'identity verification') !== false || strpos($s, 'kyc') !== false) {
             $key = 'kyc_status';
-        } elseif (strpos($s, 'password was changed') !== false) {
-            $key = 'password_changed';
-        } elseif (strpos($s, 'reset your prime x capital password') !== false) {
-            $key = 'reset_password_link';
-        } elseif (strpos($s, 'confirm your prime x capital email') !== false) {
-            $key = 'verify_email_link';
         } elseif (strpos($s, 'smtp delivery') !== false) {
             $key = 'smtp_test';
         }
 
-        return ['key' => $key, 'label' => $catalog[$key] ?? 'Other Transactional Email'];
+        return ['key' => $key, 'label' => $catalog[$key] ?? 'Automated System Email'];
     }
 }
 
@@ -178,10 +204,16 @@ if (!function_exists('primex_record_smtp_event')) {
                 }
             }
 
+            $senderRaw = strtolower(trim(str_replace(["\r", "\n", "\0"], '', (string)($event['sender_email'] ?? $meta['sender_email'] ?? ''))));
+            $senderBucket = strtolower(trim((string)($event['sender_bucket'] ?? $meta['sender_bucket'] ?? '')));
+            $senderBucket = preg_replace('/[^a-z0-9_.-]/', '', $senderBucket);
+
             $entry = [
                 'id'               => 'smtp_' . bin2hex(random_bytes(6)),
                 'ts'               => (string)($event['ts'] ?? gmdate('Y-m-d\TH:i:s\Z')),
                 'status'           => $status,
+                'sender_email'     => substr($senderRaw, 0, 180),
+                'sender_bucket'    => substr((string)$senderBucket, 0, 32),
                 'recipient_email'  => substr($recipient, 0, 180),
                 'recipient_domain' => substr($domain, 0, 100),
                 'purpose_key'      => $purpose['key'],
@@ -279,10 +311,12 @@ if (!function_exists('primex_map_legacy_email_log')) {
             'id'               => (string)($row['id'] ?? ('leg_' . substr(md5((string)($row['ts'] ?? '') . $ev . $email), 0, 10))),
             'ts'               => (string)($row['ts'] ?? ''),
             'status'           => $status,
+            'sender_email'     => strtolower(trim((string)($ctx['sender_email'] ?? ''))),
+            'sender_bucket'    => '',
             'recipient_email'  => $email !== '' ? $email : '(unresolved recipient)',
             'recipient_domain' => $domain !== '' ? $domain : (string)($ctx['recipient_domain'] ?? ''),
             'purpose_key'      => $purposeKey,
-            'purpose_label'    => $catalog[$purposeKey] ?? 'Other Transactional Email',
+            'purpose_label'    => $catalog[$purposeKey] ?? 'Automated System Email',
             'subject_summary'  => (string)($row['message'] ?? $ev),
             'transport'        => $transport,
             'stage'            => strtoupper((string)($ctx['stage'] ?? ($status === 'SENT' ? 'DELIVERED' : 'FAILED'))),
@@ -404,10 +438,61 @@ if (!function_exists('primex_compute_smtp_analytics')) {
             $statusNorm = 'ALL';
         }
 
+        // Pre-seed zero-filled UTC Daily (14d), Weekly (10w), and Monthly (12m) buckets
+        $dailyBuckets = [];
+        for ($d = 13; $d >= 0; $d--) {
+            $dayTs = strtotime(gmdate('Y-m-d', $nowTs - ($d * 86400)) . ' 00:00:00 UTC');
+            $dKey = gmdate('Y-m-d', $dayTs);
+            $dailyBuckets[$dKey] = [
+                'key'       => $dKey,
+                'label'     => gmdate('M d', $dayTs),
+                'sublabel'  => gmdate('D', $dayTs),
+                'sent'      => 0,
+                'failed'    => 0,
+                'users_map' => [],
+            ];
+        }
+
+        $weeklyBuckets = [];
+        $currentMondayTs = strtotime('monday this week 00:00:00 UTC', $nowTs);
+        if ($currentMondayTs === false) {
+            $currentMondayTs = strtotime(gmdate('Y-m-d', $nowTs) . ' 00:00:00 UTC');
+        }
+        for ($w = 9; $w >= 0; $w--) {
+            $wStart = $currentMondayTs - ($w * 7 * 86400);
+            $wKey = gmdate('o-\WW', $wStart);
+            $weeklyBuckets[$wKey] = [
+                'key'       => $wKey,
+                'label'     => gmdate('M d', $wStart),
+                'sublabel'  => $wKey,
+                'sent'      => 0,
+                'failed'    => 0,
+                'users_map' => [],
+            ];
+        }
+
+        $monthlyBuckets = [];
+        $curYear = (int)gmdate('Y', $nowTs);
+        $curMonth = (int)gmdate('n', $nowTs);
+        for ($m = 11; $m >= 0; $m--) {
+            $mStart = gmmktime(0, 0, 0, $curMonth - $m, 1, $curYear);
+            $mKey = gmdate('Y-m', $mStart);
+            $monthlyBuckets[$mKey] = [
+                'key'       => $mKey,
+                'label'     => gmdate('M y', $mStart),
+                'sublabel'  => gmdate('F Y', $mStart),
+                'sent'      => 0,
+                'failed'    => 0,
+                'users_map' => [],
+            ];
+        }
+
         $sent24h = 0;
         $failed24h = 0;
         $sent7d = 0;
         $failed7d = 0;
+        $sent30d = 0;
+        $failed30d = 0;
 
         $sentCount = 0;
         $failedCount = 0;
@@ -418,6 +503,7 @@ if (!function_exists('primex_compute_smtp_analytics')) {
         $liveSignalFailed = 0;
 
         $byPurpose = [];
+        $bySender = [];
         $byRecipient = [];
         $failedEmails = [];
         $recentEmails = [];
@@ -425,6 +511,10 @@ if (!function_exists('primex_compute_smtp_analytics')) {
         foreach ($events as $ev) {
             $evTs = strtotime((string)($ev['ts'] ?? '')) ?: 0;
             $st = strtoupper((string)($ev['status'] ?? 'FAILED')) === 'SENT' ? 'SENT' : 'FAILED';
+            $email = strtolower(trim((string)($ev['recipient_email'] ?? '')));
+            $validUserEmail = ($email !== '' && strpos($email, '@') !== false && filter_var($email, FILTER_VALIDATE_EMAIL));
+            $pk = (string)($ev['purpose_key'] ?? 'transactional_other');
+            $pl = (string)($ev['purpose_label'] ?? ($catalog[$pk] ?? 'Automated System Email'));
 
             if ($evTs >= ($nowTs - 86400)) {
                 if ($st === 'SENT') $sent24h++; else $failed24h++;
@@ -432,15 +522,32 @@ if (!function_exists('primex_compute_smtp_analytics')) {
             if ($evTs >= ($nowTs - 7 * 86400)) {
                 if ($st === 'SENT') $sent7d++; else $failed7d++;
             }
+            if ($evTs >= ($nowTs - 30 * 86400)) {
+                if ($st === 'SENT') $sent30d++; else $failed30d++;
+            }
+
+            // Populate Daily / Weekly / Monthly periodic series (respecting selected purpose/status filters)
+            if ($evTs > 0 && ($purposeNorm === 'ALL' || $pk === $purposeNorm) && ($statusNorm === 'ALL' || $st === $statusNorm)) {
+                $dKey = gmdate('Y-m-d', $evTs);
+                if (isset($dailyBuckets[$dKey])) {
+                    if ($st === 'SENT') $dailyBuckets[$dKey]['sent']++; else $dailyBuckets[$dKey]['failed']++;
+                    if ($validUserEmail) $dailyBuckets[$dKey]['users_map'][$email] = true;
+                }
+                $wKey = gmdate('o-\WW', $evTs);
+                if (isset($weeklyBuckets[$wKey])) {
+                    if ($st === 'SENT') $weeklyBuckets[$wKey]['sent']++; else $weeklyBuckets[$wKey]['failed']++;
+                    if ($validUserEmail) $weeklyBuckets[$wKey]['users_map'][$email] = true;
+                }
+                $mKey = gmdate('Y-m', $evTs);
+                if (isset($monthlyBuckets[$mKey])) {
+                    if ($st === 'SENT') $monthlyBuckets[$mKey]['sent']++; else $monthlyBuckets[$mKey]['failed']++;
+                    if ($validUserEmail) $monthlyBuckets[$mKey]['users_map'][$email] = true;
+                }
+            }
 
             if ($cutoffTs > 0 && $evTs < $cutoffTs) {
                 continue;
             }
-
-            $email = strtolower(trim((string)($ev['recipient_email'] ?? '')));
-            $validUserEmail = ($email !== '' && strpos($email, '@') !== false && filter_var($email, FILTER_VALIDATE_EMAIL));
-            $pk = (string)($ev['purpose_key'] ?? 'transactional_other');
-            $pl = (string)($ev['purpose_label'] ?? ($catalog[$pk] ?? 'Other Transactional Email'));
 
             if ($st === 'SENT') {
                 $sentCount++;
@@ -478,6 +585,25 @@ if (!function_exists('primex_compute_smtp_analytics')) {
             if ($st === 'SENT') $byPurpose[$pk]['sent']++; else $byPurpose[$pk]['failed']++;
             if ($validUserEmail) $byPurpose[$pk]['users_map'][$email] = true;
 
+            // Per-sender email breakdown
+            $senderEmail = strtolower(trim((string)($ev['sender_email'] ?? '')));
+            if ($senderEmail === '') {
+                $senderEmail = 'default-smtp-relay';
+            }
+            if (!isset($bySender[$senderEmail])) {
+                $bySender[$senderEmail] = [
+                    'sender_email' => $senderEmail,
+                    'sent'         => 0,
+                    'failed'       => 0,
+                    'attempted'    => 0,
+                    'users_map'    => [],
+                    'last_ts'      => (string)($ev['ts'] ?? ''),
+                ];
+            }
+            $bySender[$senderEmail]['attempted']++;
+            if ($st === 'SENT') $bySender[$senderEmail]['sent']++; else $bySender[$senderEmail]['failed']++;
+            if ($validUserEmail) $bySender[$senderEmail]['users_map'][$email] = true;
+
             // Per-recipient breakdown (valid emails only)
             if ($validUserEmail) {
                 if (!isset($byRecipient[$email])) {
@@ -514,6 +640,24 @@ if (!function_exists('primex_compute_smtp_analytics')) {
         $totalAttempts = $sentCount + $failedCount;
         $deliveryRatePct = $totalAttempts > 0 ? round(($sentCount / $totalAttempts) * 100, 1) : 100.0;
 
+        $formatSeries = static function (array $buckets): array {
+            $out = [];
+            foreach ($buckets as $b) {
+                $att = $b['sent'] + $b['failed'];
+                $out[] = [
+                    'key'               => $b['key'],
+                    'label'             => $b['label'],
+                    'sublabel'          => $b['sublabel'],
+                    'sent'              => $b['sent'],
+                    'failed'            => $b['failed'],
+                    'attempted'         => $att,
+                    'unique_users'      => count($b['users_map']),
+                    'delivery_rate_pct' => $att > 0 ? round(($b['sent'] / $att) * 100, 1) : 100.0,
+                ];
+            }
+            return $out;
+        };
+
         $purposeList = [];
         foreach ($byPurpose as $row) {
             $att = $row['attempted'];
@@ -532,6 +676,23 @@ if (!function_exists('primex_compute_smtp_analytics')) {
             return ($b['attempted'] <=> $a['attempted']) ?: strcmp($a['purpose_label'], $b['purpose_label']);
         });
 
+        $senderList = [];
+        foreach ($bySender as $row) {
+            $att = $row['attempted'];
+            $senderList[] = [
+                'sender_email'      => $row['sender_email'],
+                'sent'              => $row['sent'],
+                'failed'            => $row['failed'],
+                'attempted'         => $att,
+                'unique_users'      => count($row['users_map']),
+                'delivery_rate_pct' => $att > 0 ? round(($row['sent'] / $att) * 100, 1) : 0.0,
+                'last_ts'           => $row['last_ts'],
+            ];
+        }
+        usort($senderList, static function (array $a, array $b): int {
+            return ($b['attempted'] <=> $a['attempted']) ?: strcmp($a['sender_email'], $b['sender_email']);
+        });
+
         $recipientList = [];
         foreach ($byRecipient as $row) {
             arsort($row['purposes']);
@@ -539,14 +700,16 @@ if (!function_exists('primex_compute_smtp_analytics')) {
             foreach ($row['purposes'] as $pName => $pCount) {
                 $purposeLabels[] = $pName . ($pCount > 1 ? " ({$pCount})" : '');
             }
+            $att = $row['attempted'];
             $recipientList[] = [
-                'email'            => $row['email'],
-                'sent'             => $row['sent'],
-                'failed'           => $row['failed'],
-                'attempted'        => $row['attempted'],
-                'purposes_summary' => implode(', ', array_slice($purposeLabels, 0, 4)) . (count($purposeLabels) > 4 ? ' +' . (count($purposeLabels) - 4) . ' more' : ''),
-                'last_ts'          => $row['last_ts'],
-                'last_status'      => $row['last_status'],
+                'email'             => $row['email'],
+                'sent'              => $row['sent'],
+                'failed'            => $row['failed'],
+                'attempted'         => $att,
+                'delivery_rate_pct' => $att > 0 ? round(($row['sent'] / $att) * 100, 1) : 100.0,
+                'purposes_summary'  => implode(', ', array_slice($purposeLabels, 0, 4)) . (count($purposeLabels) > 4 ? ' +' . (count($purposeLabels) - 4) . ' more' : ''),
+                'last_ts'           => $row['last_ts'],
+                'last_status'       => $row['last_status'],
             ];
         }
         usort($recipientList, static function (array $a, array $b): int {
@@ -572,13 +735,20 @@ if (!function_exists('primex_compute_smtp_analytics')) {
                 'failed_24h'             => $failed24h,
                 'sent_7d'                => $sent7d,
                 'failed_7d'              => $failed7d,
+                'sent_30d'               => $sent30d,
+                'failed_30d'             => $failed30d,
                 'live_signal_sent'       => $liveSignalSent,
                 'live_signal_failed'     => $liveSignalFailed,
+                'total_recipients_count' => count($recipientList),
             ],
-            'by_purpose'    => $purposeList,
-            'recipients'    => array_slice($recipientList, 0, 100),
-            'failed_emails' => $failedEmails,
-            'recent_emails' => $recentEmails,
+            'daily_series'   => $formatSeries($dailyBuckets),
+            'weekly_series'  => $formatSeries($weeklyBuckets),
+            'monthly_series' => $formatSeries($monthlyBuckets),
+            'by_purpose'     => $purposeList,
+            'by_sender'      => $senderList,
+            'recipients'     => array_slice($recipientList, 0, 500),
+            'failed_emails'  => $failedEmails,
+            'recent_emails'  => $recentEmails,
         ];
     }
 }

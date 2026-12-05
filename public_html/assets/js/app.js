@@ -559,6 +559,50 @@ const App = {
     }
   },
 
+  readCsrfCookie() {
+    try {
+      const matches = Array.from((document.cookie || '').matchAll(/(?:^|;\s*)alphavest_csrf=([^;]+)/g));
+      for (let i = matches.length - 1; i >= 0; i--) {
+        const candidate = decodeURIComponent(matches[i][1] || '').trim();
+        if (/^[a-f0-9]{64}$/i.test(candidate)) return candidate;
+      }
+    } catch (e) {}
+    return '';
+  },
+
+  async ensureCsrfToken(forceRefresh = false) {
+    if (!forceRefresh) {
+      const existing = this.readCsrfCookie();
+      if (existing) return existing;
+    }
+    if (this._csrfInflight) {
+      return this._csrfInflight;
+    }
+    const baseUrl = typeof this.getApiBaseUrl === 'function' ? this.getApiBaseUrl() : '';
+    const csrfUrl = `${baseUrl}/api/auth/csrf.php${forceRefresh ? '?refresh=1' : ''}`;
+    this._csrfInflight = (async () => {
+      try {
+        const csrfRes = await fetch(csrfUrl, {
+          method: 'GET',
+          credentials: 'include',
+          cache: 'no-store',
+          headers: { 'Accept': 'application/json' }
+        });
+        if (csrfRes.ok) {
+          const csrfJson = await csrfRes.json();
+          const fresh = String(csrfJson?.data?.csrf_token || '').trim();
+          if (/^[a-f0-9]{64}$/i.test(fresh)) return fresh;
+        }
+      } catch (e) {}
+      return this.readCsrfCookie();
+    })();
+    try {
+      return await this._csrfInflight;
+    } finally {
+      this._csrfInflight = null;
+    }
+  },
+
   switchAuthBox(box) {
     const loginBox = document.getElementById('auth-box-login');
     const regBox = document.getElementById('auth-box-reg');
@@ -569,9 +613,7 @@ const App = {
       if (regBox) regBox.style.display = 'flex';
       if (authTitle) authTitle.textContent = 'Create Institutional Account';
 
-      if (!/(?:^|;\s*)alphavest_csrf=[a-f0-9]{64}/i.test(document.cookie || '')) {
-        fetch('/api/auth/csrf.php', { method: 'GET', credentials: 'include', cache: 'no-store' }).catch(() => {});
-      }
+      this.ensureCsrfToken(false).catch(() => {});
 
       const regEmailEl = document.getElementById('reg-email');
       if (regEmailEl && !regEmailEl.dataset.otpListenerBound) {
@@ -694,38 +736,8 @@ const App = {
         }
 
         const needsCsrf = (normalizedMethod !== 'GET' && normalizedMethod !== 'HEAD' && normalizedMethod !== 'OPTIONS');
-        const readCsrfFromCookies = () => {
-          try {
-            const matches = Array.from(document.cookie.matchAll(/(?:^|;\s*)alphavest_csrf=([^;]+)/g));
-            for (let i = 0; i < matches.length; i++) {
-              const candidate = decodeURIComponent(matches[i][1] || '').trim();
-              if (/^[a-f0-9]{64}$/i.test(candidate)) return candidate;
-            }
-          } catch (e) {}
-          return '';
-        };
-        const fetchFreshCsrf = async (forceRefresh = false) => {
-          try {
-            const csrfUrl = `${baseUrl}/api/auth/csrf.php${forceRefresh ? '?refresh=1' : ''}`;
-            const csrfRes = await fetch(csrfUrl, {
-              method: 'GET',
-              credentials: 'include',
-              cache: 'no-store',
-              headers: { 'Accept': 'application/json' }
-            });
-            if (csrfRes.ok) {
-              const csrfJson = await csrfRes.json();
-              const fresh = String(csrfJson?.data?.csrf_token || '').trim();
-              if (/^[a-f0-9]{64}$/i.test(fresh)) return fresh;
-            }
-          } catch (e) {}
-          return '';
-        };
         if (needsCsrf) {
-          let csrf = readCsrfFromCookies();
-          if (!csrf) {
-            csrf = await fetchFreshCsrf(false);
-          }
+          const csrf = await this.ensureCsrfToken(false);
           if (csrf) headers['X-CSRF-Token'] = csrf;
         }
 
@@ -751,7 +763,7 @@ const App = {
         let lastError = null;
         let csrfRefreshed = false;
         const maxRetries = (isGet && !cleanEndpoint.startsWith('/auth/')) ? 0 : retries;
-        const reqTimeoutMs = isGet ? 18000 : 30000;
+        const reqTimeoutMs = isGet ? 18000 : (cleanEndpoint.startsWith('/auth/') ? 45000 : 35000);
         for (let attempt = 0; attempt <= maxRetries; attempt++) {
           try {
             const res = await runWithSlot(async () => {
@@ -808,7 +820,7 @@ const App = {
                 const parsed403 = JSON.parse(text);
                 if (parsed403 && parsed403.error_code === 'CSRF_FAILED') {
                   csrfRefreshed = true;
-                  const freshToken = await fetchFreshCsrf(true);
+                  const freshToken = await this.ensureCsrfToken(true);
                   if (freshToken) {
                     headers['X-CSRF-Token'] = freshToken;
                     attempt = Math.max(-1, attempt - 1);
@@ -5818,10 +5830,11 @@ const App = {
     }
 
     try {
+      await this.ensureCsrfToken(false);
       const res = await this.api('/auth/send-signup-code.php', 'POST', {
         email,
         first_name: firstName
-      });
+      }, 1);
 
       if (res && res.success) {
         if (statusEl) {

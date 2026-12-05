@@ -390,6 +390,7 @@ $securityCount = 0;
 $fileSourceCount = 0;
 $dbSourceCount = 0;
 $catCounts = [];
+$actorCounts = [];
 $hourBuckets = [];
 
 foreach ($logs as $row) {
@@ -415,6 +416,22 @@ foreach ($logs as $row) {
     if ($cat === '') $cat = 'SYSTEM';
     $catCounts[$cat] = ($catCounts[$cat] ?? 0) + 1;
 
+    $actorRaw = trim((string)($row['actor_email'] ?? ''));
+    if ($actorRaw !== '') {
+        $actorKey = strtolower($actorRaw);
+    } else {
+        $ipRaw = trim((string)($row['ip'] ?? ''));
+        $actorKey = $ipRaw !== '' ? $ipRaw : 'system';
+    }
+    if (!isset($actorCounts[$actorKey])) {
+        $actorCounts[$actorKey] = ['count' => 0, 'alerts' => 0];
+    }
+    $actorCounts[$actorKey]['count']++;
+    $isAlertLvl = in_array($lvl, ['WARNING', 'WARN', 'ERROR', 'SECURITY'], true);
+    if ($isAlertLvl) {
+        $actorCounts[$actorKey]['alerts']++;
+    }
+
     $tsRaw = trim((string)($row['ts'] ?? ''));
     $tsEpoch = $tsRaw !== '' ? strtotime($tsRaw) : false;
     if ($tsEpoch !== false) {
@@ -429,15 +446,27 @@ foreach ($logs as $row) {
             ];
         }
         $hourBuckets[$bucketKey]['total']++;
-        if (in_array($lvl, ['WARNING', 'WARN', 'ERROR', 'SECURITY'], true)) {
+        if ($isAlertLvl) {
             $hourBuckets[$bucketKey]['alerts']++;
         }
     }
 }
 
 $errorCount = $warnCount + $errorOnlyCount;
+$healthPct = $totalShown > 0
+    ? round(max(0, (($totalShown - $errorCount) / $totalShown) * 100), 1)
+    : 100.0;
+$uniqueActorCount = count($actorCounts);
+uasort($actorCounts, static function ($a, $b) {
+    if ($b['count'] !== $a['count']) {
+        return $b['count'] <=> $a['count'];
+    }
+    return $b['alerts'] <=> $a['alerts'];
+});
+$topActors = array_slice($actorCounts, 0, 4, true);
+
 arsort($catCounts);
-$topCategories = array_slice($catCounts, 0, 6, true);
+$topCategories = array_slice($catCounts, 0, 5, true);
 
 ksort($hourBuckets);
 $timelineSeries = array_slice(array_values($hourBuckets), -14);
@@ -570,8 +599,13 @@ if (!empty($_GET['cleared'])) {
     .legend-inline{display:flex;align-items:center;gap:14px;font-size:11.5px;font-weight:600;color:var(--text-sec)}
     .legend-dot{width:8px;height:8px;border-radius:2px;display:inline-block;margin-right:5px}
 
-    /* SVG Charts */
-    .chart-box{width:100%;overflow:hidden}
+    /* SVG Charts & Interactive Timeline Inspector */
+    .chart-box{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+    .timeline-inspector{
+      display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+      padding:8px 12px;border-radius:10px;background:var(--surface-alt);border:1px solid var(--border);
+      margin-bottom:10px;font-size:12px;color:var(--text-sec);
+    }
     .svg-bar{
       transform-box:fill-box;transform-origin:bottom center;
       animation:barGrowY .55s cubic-bezier(.16,1,.3,1) both;
@@ -579,26 +613,33 @@ if (!empty($_GET['cleared'])) {
     }
     .svg-bar:hover{opacity:.82}
 
-    /* Stacked Severity Strip */
+    /* Stacked Severity Strip & Actors Grid */
     .sev-strip{
-      display:flex;height:10px;width:100%;border-radius:999px;overflow:hidden;background:#F1F5F9;margin:8px 0 14px;
+      display:flex;height:10px;width:100%;border-radius:999px;overflow:hidden;background:#F1F5F9;margin:8px 0 12px;
     }
     .sev-seg{height:100%;transition:width .45s cubic-bezier(.16,1,.3,1)}
-    .cat-list{display:flex;flex-direction:column;gap:10px}
+    .cat-list{display:flex;flex-direction:column;gap:9px}
     .cat-row{display:flex;flex-direction:column;gap:4px}
     .cat-row-top{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:700;color:var(--text-sec)}
     .cat-bar-bg{height:6px;border-radius:999px;background:#F1F5F9;overflow:hidden}
     .cat-bar-fill{height:100%;border-radius:999px;background:var(--accent);animation:barGrowX .55s cubic-bezier(.16,1,.3,1) both}
+    .actors-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
+    .actor-chip{
+      background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:11px 13px;
+      display:flex;flex-direction:column;gap:4px;animation:fadeSlideUp .4s cubic-bezier(.16,1,.3,1) both;
+    }
+    .actor-name{font-size:12.5px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .actor-meta{font-size:11.5px;color:var(--muted);display:flex;align-items:center;justify-content:space-between;gap:6px}
 
     /* Filter Bar */
     .filter-shell{
       background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:14px 16px;margin-bottom:16px;
     }
-    .quick-tabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+    .quick-tabs{display:flex;align-items:center;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px;margin-bottom:12px}
     .q-tab{
-      display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:0 11px;border-radius:8px;
+      display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:0 12px;border-radius:9px;
       border:1px solid var(--border);background:var(--surface-alt);color:var(--text-sec);
-      font-size:12px;font-weight:700;text-decoration:none;transition:all .15s;
+      font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap;flex-shrink:0;transition:all .15s;
     }
     .q-tab:hover{border-color:var(--accent);color:var(--accent)}
     .q-tab.active{background:var(--accent);border-color:var(--accent);color:#FFFFFF}
@@ -676,6 +717,7 @@ if (!empty($_GET['cleared'])) {
 
     @media (max-width:980px){
       .viz-grid{grid-template-columns:1fr}
+      .actors-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
     }
     @media (max-width:860px){
       .topbar-inner{padding:10px 14px}
@@ -699,6 +741,9 @@ if (!empty($_GET['cleared'])) {
         font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);
       }
     }
+    @media (max-width:480px){
+      .actors-strip{grid-template-columns:1fr}
+    }
   </style>
 </head>
 <body>
@@ -714,8 +759,9 @@ if (!empty($_GET['cleared'])) {
         </div>
       </div>
       <div class="top-actions">
+        <a class="btn btn-soft" href="/console">System Console</a>
         <a class="btn btn-primary" href="/?view=admin">Admin Panel</a>
-        <a class="btn btn-soft" href="/logs?level=<?php echo urlencode($levelFilter); ?>&amp;q=<?php echo urlencode($searchQuery); ?>&amp;limit=<?php echo (int)$limit; ?>">Refresh</a>
+        <a class="btn" href="/logs?level=<?php echo urlencode($levelFilter); ?>&amp;q=<?php echo urlencode($searchQuery); ?>&amp;limit=<?php echo (int)$limit; ?>">Refresh</a>
         <a class="btn" href="/logs?format=json&amp;level=<?php echo urlencode($levelFilter); ?>&amp;q=<?php echo urlencode($searchQuery); ?>&amp;limit=<?php echo (int)$limit; ?>">Export JSON</a>
         <form method="POST" action="/logs" style="display:inline;margin:0;" onsubmit="return confirm('Clear the local server log file? Database audit records remain preserved.');">
           <input type="hidden" name="action" value="clear_file_logs">
@@ -771,15 +817,32 @@ if (!empty($_GET['cleared'])) {
 
       <div class="kpi">
         <div class="kpi-top">
-          <span class="kpi-label">Server Log Store</span>
-          <span class="kpi-tag" style="color:var(--emerald);"><?php echo $serverEngineConnected ? 'Mounted' : 'Fallback'; ?></span>
+          <span class="kpi-label">System Stability &amp; Actors</span>
+          <span class="kpi-tag mono" style="color:var(--emerald);"><?php echo primex_logs_h(number_format($healthPct, 1)); ?>% Clean</span>
         </div>
-        <div class="kpi-val mono" style="font-size:20px;margin-top:11px;">
-          <?php echo $serverEngineConnected ? primex_logs_h(number_format($fileBytes / 1024, 1) . ' KB') : 'DB Only'; ?>
+        <div class="kpi-val mono" style="font-size:21px;margin-top:10px;">
+          <?php echo number_format($uniqueActorCount); ?> <span style="font-size:13px;font-weight:700;color:var(--muted);">Actors</span>
         </div>
-        <div class="kpi-sub"><?php echo number_format($infoCount); ?> informational events in view</div>
+        <div class="kpi-sub"><?php echo $serverEngineConnected ? primex_logs_h(number_format($fileBytes / 1024, 1) . ' KB store') : 'DB Audit'; ?> &middot; <?php echo number_format($infoCount); ?> info</div>
       </div>
     </section>
+
+    <?php if (!empty($topActors)): ?>
+      <!-- Most Active Actors & Endpoints Strip -->
+      <section class="actors-strip" aria-label="Top Active Actors">
+        <?php foreach ($topActors as $actName => $actStats): ?>
+          <div class="actor-chip">
+            <div class="actor-name" title="<?php echo primex_logs_h($actName); ?>"><?php echo primex_logs_h($actName); ?></div>
+            <div class="actor-meta mono">
+              <span><?php echo number_format((int)$actStats['count']); ?> events</span>
+              <span style="color:<?php echo (int)$actStats['alerts'] > 0 ? 'var(--red)' : 'var(--emerald)'; ?>;">
+                <?php echo (int)$actStats['alerts'] > 0 ? ((int)$actStats['alerts'] . ' alerts') : 'clean'; ?>
+              </span>
+            </div>
+          </div>
+        <?php endforeach; ?>
+      </section>
+    <?php endif; ?>
 
     <!-- Visual Telemetry Charts -->
     <section class="viz-grid" aria-label="Telemetry Analytics Charts">
@@ -793,6 +856,10 @@ if (!empty($_GET['cleared'])) {
             <span><i class="legend-dot" style="background:#2563EB;"></i>Normal</span>
             <span><i class="legend-dot" style="background:#DC2626;"></i>Alerts / Sec</span>
           </div>
+        </div>
+        <div class="timeline-inspector" id="logs-timeline-inspector">
+          <span style="font-weight:700;">Hover or tap any hour bar to inspect event breakdown</span>
+          <span class="mono" style="font-size:11.5px;color:var(--muted);"><?php echo count($timelineSeries); ?> Hours Shown</span>
         </div>
         <div class="chart-box">
           <?php if (empty($timelineSeries)): ?>
@@ -810,7 +877,7 @@ if (!empty($_GET['cleared'])) {
             $slotW = $plotW / max(1, $barCount);
             $barW = max(12, min(32, $slotW * 0.56));
           ?>
-            <svg viewBox="0 0 <?php echo $svgW; ?> <?php echo $svgH; ?>" width="100%" height="186" role="img" aria-label="Hourly event volume histogram">
+            <svg viewBox="0 0 <?php echo $svgW; ?> <?php echo $svgH; ?>" width="100%" height="186" style="min-width:440px;" role="img" aria-label="Hourly event volume histogram">
               <?php foreach ([0.25, 0.5, 0.75, 1.0] as $g):
                 $gy = round($padT + $plotH * $g, 1);
               ?>
@@ -833,7 +900,13 @@ if (!empty($_GET['cleared'])) {
                 $yAlrt = round($yNorm - $alrtH, 1);
                 $delay = number_format($idx * 0.03, 2);
               ?>
-                <g>
+                <g tabindex="0"
+                   onmouseenter="inspectLogBar(this)"
+                   onfocus="inspectLogBar(this)"
+                   data-hour="<?php echo primex_logs_h($tb['date_label'] . ' UTC'); ?>"
+                   data-total="<?php echo $tot; ?>"
+                   data-normal="<?php echo $norm; ?>"
+                   data-alerts="<?php echo $alrt; ?>">
                   <title><?php echo primex_logs_h($tb['date_label'] . ' UTC: ' . $tot . ' events (' . $alrt . ' alerts)'); ?></title>
                   <?php if ($normH > 0): ?>
                     <rect class="svg-bar" x="<?php echo $xLeft; ?>" y="<?php echo $yNorm; ?>" width="<?php echo round($barW, 1); ?>" height="<?php echo $normH; ?>" rx="4" fill="#2563EB" style="animation-delay:<?php echo $delay; ?>s" />
@@ -1037,6 +1110,38 @@ if (!empty($_GET['cleared'])) {
           setTimeout(function() { btn.textContent = 'Copy'; }, 1400);
         }).catch(function() {});
       }
+    }
+
+    function inspectLogBar(gEl) {
+      var box = document.getElementById('logs-timeline-inspector');
+      if (!box || !gEl) return;
+      var hour = gEl.getAttribute('data-hour') || '';
+      var total = gEl.getAttribute('data-total') || '0';
+      var norm = gEl.getAttribute('data-normal') || '0';
+      var alerts = gEl.getAttribute('data-alerts') || '0';
+      while (box.firstChild) box.removeChild(box.firstChild);
+
+      var left = document.createElement('span');
+      left.style.fontWeight = '800';
+      left.style.color = '#0F172A';
+      left.textContent = hour + ' — ' + total + ' total events';
+
+      var right = document.createElement('span');
+      right.className = 'mono';
+      right.style.fontSize = '11.5px';
+      var nSpan = document.createElement('span');
+      nSpan.style.color = '#2563EB';
+      nSpan.textContent = norm + ' normal';
+      var sep = document.createTextNode(' · ');
+      var aSpan = document.createElement('span');
+      aSpan.style.color = Number(alerts) > 0 ? '#DC2626' : '#059669';
+      aSpan.textContent = alerts + ' alerts/security';
+      right.appendChild(nSpan);
+      right.appendChild(sep);
+      right.appendChild(aSpan);
+
+      box.appendChild(left);
+      box.appendChild(right);
     }
   </script>
 </body>

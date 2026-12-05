@@ -386,6 +386,11 @@ $loadAllSettings = static function () use ($supabase): array {
     $envFrom = primex_env_first(['MAIL_FROM_ADDRESS', 'SMTP_FROM'], $envUser);
     $envName = primex_env_first(['MAIL_FROM_NAME', 'SMTP_FROM_NAME'], 'Prime X Capital');
 
+    $defaultPurposeSendersJson = json_encode(
+        function_exists('primex_default_purpose_senders') ? primex_default_purpose_senders() : [],
+        JSON_UNESCAPED_SLASHES
+    );
+
     $map = [
         'FEATURE_LANGUAGE_ENABLED' => '1',
         'MAINTENANCE_MODE'         => '0',
@@ -396,6 +401,7 @@ $loadAllSettings = static function () use ($supabase): array {
         'SMTP_PASS'                => $envPass,
         'SMTP_FROM'                => $envFrom,
         'SMTP_FROM_NAME'           => $envName,
+        'SMTP_PURPOSE_SENDERS'     => $defaultPurposeSendersJson ?: '{}',
         'APP_MOBILE_BUILDS_META'   => '{}',
         'APP_UPGRADE_NOTICE'       => '{}',
         'APP_URL'                  => function_exists('primex_app_url') ? primex_app_url() : 'https://prime-x-capital.com',
@@ -404,7 +410,7 @@ $loadAllSettings = static function () use ($supabase): array {
 
     if ($supabase->isConfigured()) {
         $res = $supabase->select('system_settings', [
-            'setting_key' => 'in.(FEATURE_LANGUAGE_ENABLED,MAINTENANCE_MODE,SMTP_HOST,SMTP_PORT,SMTP_ENCRYPTION,SMTP_USER,SMTP_USERNAME,SMTP_PASS,SMTP_PASSWORD,SMTP_FROM,MAIL_FROM_ADDRESS,SMTP_FROM_NAME,MAIL_FROM_NAME,APP_MOBILE_BUILDS_META,APP_UPGRADE_NOTICE)'
+            'setting_key' => 'in.(FEATURE_LANGUAGE_ENABLED,MAINTENANCE_MODE,SMTP_HOST,SMTP_PORT,SMTP_ENCRYPTION,SMTP_USER,SMTP_USERNAME,SMTP_PASS,SMTP_PASSWORD,SMTP_FROM,MAIL_FROM_ADDRESS,SMTP_FROM_NAME,MAIL_FROM_NAME,SMTP_PURPOSE_SENDERS,APP_MOBILE_BUILDS_META,APP_UPGRADE_NOTICE)'
         ]);
         if (!empty($res['success']) && is_array($res['data'])) {
             $aliasMap = [
@@ -420,7 +426,7 @@ $loadAllSettings = static function () use ($supabase): array {
                 if ($k === '' || !isset($map[$k])) {
                     continue;
                 }
-                if (in_array($k, ['FEATURE_LANGUAGE_ENABLED', 'MAINTENANCE_MODE', 'APP_MOBILE_BUILDS_META', 'APP_UPGRADE_NOTICE'], true)) {
+                if (in_array($k, ['FEATURE_LANGUAGE_ENABLED', 'MAINTENANCE_MODE', 'SMTP_PURPOSE_SENDERS', 'APP_MOBILE_BUILDS_META', 'APP_UPGRADE_NOTICE'], true)) {
                     $map[$k] = $v;
                 } elseif (trim($v) !== '' && !primex_is_placeholder_secret($v)) {
                     $map[$k] = $v;
@@ -527,19 +533,67 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     $flashErr = 'Unable to save SMTP settings: ' . ($up['message'] ?? 'Database error');
                 }
             }
+        } elseif ($action === 'save_purpose_senders') {
+            $consolePage = 'smtp';
+            $defs = primex_purpose_sender_definitions();
+            $defaults = primex_default_purpose_senders();
+            $resetRequested = !empty($_POST['reset_defaults']);
+            $updatedMap = $defaults;
+            $validationErr = '';
+
+            if (!$resetRequested) {
+                foreach ($defs as $bucket => $def) {
+                    $fieldVal = strtolower(primex_sanitize_mail_header((string)($_POST['sender_' . $bucket] ?? '')));
+                    if ($fieldVal === '') {
+                        $updatedMap[$bucket] = (string)$def['default'];
+                    } elseif (!filter_var($fieldVal, FILTER_VALIDATE_EMAIL)) {
+                        $validationErr = 'Invalid email format for "' . (string)$def['label'] . '": ' . $fieldVal;
+                        break;
+                    } else {
+                        $updatedMap[$bucket] = $fieldVal;
+                    }
+                }
+            }
+
+            if ($validationErr !== '') {
+                $flashErr = $validationErr;
+            } else {
+                $up = $supabase->upsert('system_settings', [[
+                    'setting_key'   => 'SMTP_PURPOSE_SENDERS',
+                    'setting_value' => json_encode($updatedMap, JSON_UNESCAPED_SLASHES),
+                    'description'   => 'Purpose-based outbound sender addresses (Hostinger aliases)',
+                    'updated_at'    => $now,
+                ]], 'setting_key');
+                if (!empty($up['success'])) {
+                    $flashOk = $resetRequested
+                        ? 'Purpose-based sender addresses restored to Prime X Capital defaults.'
+                        : 'Purpose-based sender addresses saved. Outbound verification, security, password, withdrawal, and notification emails will route via their assigned addresses.';
+                    primex_record_log('ADMIN', 'CONSOLE_PURPOSE_SENDERS_UPDATED', 'Updated purpose-based SMTP sender addresses via /console', [
+                        'reset_defaults' => $resetRequested,
+                        'senders_count'  => count($updatedMap),
+                    ], 'INFO', $adminId, $adminEmail);
+                } else {
+                    $flashErr = 'Unable to save purpose sender addresses: ' . ($up['message'] ?? 'Database error');
+                }
+            }
         } elseif ($action === 'send_test_email') {
             $testTo = trim((string)($_POST['test_to'] ?? ''));
+            $testPurpose = trim((string)($_POST['test_purpose'] ?? 'smtp_test'));
+            if ($testPurpose === '') $testPurpose = 'smtp_test';
             if (!filter_var($testTo, FILTER_VALIDATE_EMAIL)) {
                 $flashErr = 'Enter a valid recipient email address for the SMTP test.';
             } else {
                 $appUrl = primex_app_url();
                 $utcNow = gmdate('Y-m-d H:i:s') . ' UTC';
                 require_once __DIR__ . '/api/lib/email_templates.php';
+                $cfgForTest = primex_load_smtp_config($supabase);
+                $resolvedTestSender = primex_resolve_sender_for_purpose($cfgForTest, ['purpose' => $testPurpose], '');
                 $bodyHtml = ''
                     . '<p style="margin:0 0 14px;font-size:14.5px;line-height:1.65;color:#374151;">This is a live delivery test sent from your <strong>Prime X Capital</strong> Platform Control Console.</p>'
                     . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:18px 0;background-color:#F7F8FA;border:1px solid #EEF1F6;border-radius:12px;">'
                     . '<tr><td style="padding:14px 16px;font-size:13px;line-height:1.6;color:#4B5563;">'
                     . '<strong>Status:</strong> Outbound Hostinger SMTP authenticated &amp; operational<br>'
+                    . '<strong>Sender Alias:</strong> ' . primex_console_h($resolvedTestSender['email'] ?? '') . '<br>'
                     . '<strong>Timestamp:</strong> ' . primex_console_h($utcNow) . '</td></tr></table>'
                     . '<p style="margin:0;font-size:12.5px;line-height:1.55;color:#6B7280;">If you did not trigger this test, inspect your administrator logs immediately.</p>';
                 $html = primex_email_layout(
@@ -551,15 +605,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                     '#00B87C',
                     '#ECFDF5'
                 );
-                $text = "Prime X Capital SMTP Delivery Test\n\nOutbound Hostinger SMTP delivery succeeded at {$utcNow}.\nPlatform URL: {$appUrl}\n";
-                $mailRes = primex_send_smtp_email($testTo, 'Prime X Capital · SMTP Delivery Verified', $html, null, $text, [
-                    'purpose' => 'smtp_test',
+                $text = "Prime X Capital SMTP Delivery Test\n\nSender: " . ($resolvedTestSender['email'] ?? '') . "\nOutbound Hostinger SMTP delivery succeeded at {$utcNow}.\nPlatform URL: {$appUrl}\n";
+                $mailRes = primex_send_smtp_email($testTo, 'Prime X Capital · SMTP Delivery Verified', $html, $cfgForTest, $text, [
+                    'purpose' => $testPurpose,
                     'user_id' => $adminId,
                 ]);
                 if (!empty($mailRes['success'])) {
-                    $flashOk = 'Test email dispatched successfully to ' . $testTo . '. Check your inbox.';
+                    $flashOk = 'Test email dispatched successfully to ' . $testTo . ' via ' . ($resolvedTestSender['email'] ?? 'SMTP') . '. Check your inbox.';
                 } else {
-                    $flashErr = 'SMTP test delivery failed. Check the Failed Emails panel below or secure server logs (/logs) for diagnostics.';
+                    $flashErr = 'SMTP test delivery failed. Check the Analytics page or secure server logs (/logs) for diagnostics.';
                 }
             }
         } elseif ($action === 'purge_entire_admin_panel') {
@@ -882,11 +936,18 @@ $smtpStatus = strtoupper(trim((string)($_GET['smtp_status'] ?? 'ALL')));
 if (!in_array($smtpStatus, ['ALL', 'SENT', 'FAILED'], true)) {
     $smtpStatus = 'ALL';
 }
+$purposeSendersMap = primex_load_purpose_senders((string)($cfg['SMTP_PURPOSE_SENDERS'] ?? ''));
+$purposeSenderDefs = primex_purpose_sender_definitions();
+
 $smtpAnalytics = function_exists('primex_compute_smtp_analytics')
     ? primex_compute_smtp_analytics($smtpRange, $smtpPurpose, $smtpStatus, 100)
-    : ['totals' => [], 'by_purpose' => [], 'recipients' => [], 'failed_emails' => [], 'recent_emails' => [], 'catalog' => []];
+    : ['totals' => [], 'by_purpose' => [], 'by_sender' => [], 'daily_series' => [], 'weekly_series' => [], 'monthly_series' => [], 'recipients' => [], 'failed_emails' => [], 'recent_emails' => [], 'catalog' => []];
 $smtpTotals = $smtpAnalytics['totals'] ?? [];
 $smtpByPurpose = $smtpAnalytics['by_purpose'] ?? [];
+$smtpBySender = $smtpAnalytics['by_sender'] ?? [];
+$smtpDailySeries = $smtpAnalytics['daily_series'] ?? [];
+$smtpWeeklySeries = $smtpAnalytics['weekly_series'] ?? [];
+$smtpMonthlySeries = $smtpAnalytics['monthly_series'] ?? [];
 $smtpRecipients = $smtpAnalytics['recipients'] ?? [];
 $smtpFailed = $smtpAnalytics['failed_emails'] ?? [];
 $smtpRecent = $smtpAnalytics['recent_emails'] ?? [];
@@ -1312,6 +1373,26 @@ foreach ($storeFootprint as $sf) {
       display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
     }
 
+    /* Purpose Sender Grid & Report Charts */
+    .sender-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}
+    .sender-item{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 14px;transition:border-color .15s}
+    .sender-item:hover{border-color:#93C5FD}
+    .sender-item label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:800;color:var(--text);margin-bottom:4px}
+    .sender-desc{font-size:11.5px;color:var(--muted);margin:0 0 8px;line-height:1.4}
+    .sender-item input{width:100%;min-height:40px;padding:7px 11px;border:1px solid var(--border-strong);border-radius:9px;font-size:13px;font-family:"JetBrains Mono",monospace;color:var(--text);background:#FFF;outline:none}
+    .sender-item input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(37,99,235,.10)}
+
+    .period-tabs{display:inline-flex;align-items:center;gap:4px;padding:4px;background:var(--surface);border:1px solid var(--border);border-radius:11px}
+    .period-tab{min-height:34px;padding:0 13px;border:0;border-radius:8px;background:transparent;color:var(--text-sec);font-size:12.5px;font-weight:700;font-family:inherit;cursor:pointer;transition:all .15s}
+    .period-tab:hover{color:var(--text);background:rgba(255,255,255,.65)}
+    .period-tab.active{background:var(--accent);color:#FFFFFF;box-shadow:0 3px 10px rgba(37,99,235,.22)}
+    .period-panel{display:none}
+    .period-panel.active{display:block;animation:fadeSlideUp .28s cubic-bezier(.16,1,.3,1) both}
+    .chart-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;margin-bottom:14px}
+    .svg-col{transform-box:fill-box;transform-origin:bottom center;animation:barGrowY .55s cubic-bezier(.16,1,.3,1) both;transition:opacity .15s}
+    .svg-col:hover{opacity:.82}
+    .chart-hover-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 12px;border-radius:10px;background:var(--surface);border:1px solid var(--border);margin-bottom:12px;font-size:12px;color:var(--text-sec)}
+
     @keyframes fadeSlideUp{
       from{opacity:0;transform:translateY(8px)}
       to{opacity:1;transform:translateY(0)}
@@ -1319,13 +1400,17 @@ foreach ($storeFootprint as $sf) {
     @keyframes barGrowX{
       from{width:0}
     }
+    @keyframes barGrowY{
+      from{transform:scaleY(0)}
+      to{transform:scaleY(1)}
+    }
     @media (prefers-reduced-motion:reduce){
-      .stat-card,.card,.kpi-card,.pbar-sent,.pbar-fail,.fp-bar-fill,.module-tile,.pkg-card{animation:none!important;transition:none!important}
+      .stat-card,.card,.kpi-card,.pbar-sent,.pbar-fail,.fp-bar-fill,.module-tile,.pkg-card,.svg-col,.period-panel{animation:none!important;transition:none!important}
       .gauge-progress{transition:none!important}
     }
 
     @media (max-width:1024px){
-      .config-grid,.analytics-grid,.viz-split,.sub-panel-grid,.pkg-grid,.module-dir-grid{grid-template-columns:1fr}
+      .config-grid,.analytics-grid,.viz-split,.sub-panel-grid,.pkg-grid,.module-dir-grid,.sender-grid{grid-template-columns:1fr}
       .kpi-grid,.purge-grid,.footprint-bars{grid-template-columns:repeat(2,minmax(0,1fr))}
     }
     @media (max-width:760px){
@@ -1536,13 +1621,60 @@ foreach ($storeFootprint as $sf) {
             <input type="hidden" name="action" value="send_test_email">
             <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
             <label for="test-to" style="display:block;font-size:12.5px;font-weight:700;color:var(--text);margin-bottom:4px;">Send Delivery Test Email</label>
-            <p style="margin:0 0 10px;font-size:12px;color:var(--muted);">Verifies live Hostinger SMTP authentication and branded template rendering.</p>
+            <p style="margin:0 0 10px;font-size:12px;color:var(--muted);">Verifies live Hostinger SMTP authentication, alias routing, and branded template rendering.</p>
             <div class="inline-row">
               <input id="test-to" name="test_to" type="email" required value="<?= primex_console_h($currentUser['email'] ?? '') ?>" placeholder="recipient@domain.com">
+              <select name="test_purpose" aria-label="Sender Purpose Alias" style="min-height:44px;padding:8px 12px;border:1px solid var(--border-strong);border-radius:11px;font-size:13px;font-family:inherit;background:#FFF;color:var(--text);">
+                <option value="smtp_test">No-Reply Test (<?= primex_console_h($purposeSendersMap['noreply'] ?? 'noreply@prime-x-capital.com') ?>)</option>
+                <option value="signup_otp">Verification (<?= primex_console_h($purposeSendersMap['verification'] ?? 'verification@prime-x-capital.com') ?>)</option>
+                <option value="login_otp">Security / Login (<?= primex_console_h($purposeSendersMap['security'] ?? 'security@prime-x-capital.com') ?>)</option>
+                <option value="forgot_password">Password Reset (<?= primex_console_h($purposeSendersMap['password'] ?? 'password@prime-x-capital.com') ?>)</option>
+                <option value="forgot_pin">Withdrawal / PIN (<?= primex_console_h($purposeSendersMap['withdrawal'] ?? 'withdrawal@prime-x-capital.com') ?>)</option>
+                <option value="deposit_status">Notifications (<?= primex_console_h($purposeSendersMap['notifications'] ?? 'notifications@prime-x-capital.com') ?>)</option>
+                <option value="support_reply">Support (<?= primex_console_h($purposeSendersMap['support'] ?? 'support@prime-x-capital.com') ?>)</option>
+                <option value="admin_notification">Admin Alerts (<?= primex_console_h($purposeSendersMap['admin'] ?? 'admin@prime-x-capital.com') ?>)</option>
+              </select>
               <button type="submit" class="btn btn-soft">Send Test Email</button>
             </div>
           </form>
         </div>
+      </section>
+
+      <!-- Purpose-Based Sender Addresses (Hostinger Aliases) -->
+      <section class="card" style="margin-top:18px;" aria-label="Purpose-Based Sender Addresses">
+        <div class="card-head">
+          <div>
+            <h3>Purpose-Based Sender Addresses (Hostinger Aliases)</h3>
+            <p class="card-sub">Assign dedicated sender email addresses per transactional category. Supports Hostinger email aliases on your authenticated SMTP mailbox.</p>
+          </div>
+          <span class="status-dot st-blue"><i></i>8 Email Categories</span>
+        </div>
+
+        <form method="post" action="/console?page=smtp" autocomplete="off">
+          <input type="hidden" name="console_page" value="smtp">
+          <input type="hidden" name="action" value="save_purpose_senders">
+          <input type="hidden" name="csrf_token" value="<?= primex_console_h($csrfCookie) ?>">
+
+          <div class="sender-grid">
+            <?php foreach ($purposeSenderDefs as $sBucket => $sDef):
+              $curSender = $purposeSendersMap[$sBucket] ?? $sDef['default'];
+            ?>
+              <div class="sender-item">
+                <label for="sender-<?= primex_console_h($sBucket) ?>">
+                  <span><?= primex_console_h($sDef['label']) ?></span>
+                  <span class="mono" style="font-size:10.5px;color:var(--accent);"><?= primex_console_h(strtoupper($sBucket)) ?></span>
+                </label>
+                <p class="sender-desc"><?= primex_console_h($sDef['description']) ?></p>
+                <input id="sender-<?= primex_console_h($sBucket) ?>" name="sender_<?= primex_console_h($sBucket) ?>" type="email" required value="<?= primex_console_h($curSender) ?>" placeholder="<?= primex_console_h($sDef['default']) ?>">
+              </div>
+            <?php endforeach; ?>
+          </div>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+            <button type="submit" class="btn btn-primary" style="flex:1 1 240px;">Save Purpose Sender Addresses</button>
+            <button type="submit" name="reset_defaults" value="1" class="btn" onclick="return confirm('Reset all 8 purpose-based sender addresses back to Prime X Capital defaults?');">Reset to Defaults</button>
+          </div>
+        </form>
       </section>
 
       <!-- Module Directory: Click Button to Open Dedicated Page -->
@@ -1890,6 +2022,7 @@ foreach ($storeFootprint as $sf) {
           <div class="kpi-meta">
             24h: <strong><?= number_format((int)($smtpTotals['sent_24h'] ?? 0)) ?></strong> &middot;
             7d: <strong><?= number_format((int)($smtpTotals['sent_7d'] ?? 0)) ?></strong> &middot;
+            30d: <strong><?= number_format((int)($smtpTotals['sent_30d'] ?? 0)) ?></strong> &middot;
             Signals: <strong><?= number_format((int)($smtpTotals['live_signal_sent'] ?? 0)) ?></strong>
           </div>
         </div>
@@ -1912,8 +2045,9 @@ foreach ($storeFootprint as $sf) {
           </div>
           <div class="kpi-num" style="color:<?= $failedTotal > 0 ? 'var(--red)' : 'var(--text)' ?>;"><?= number_format($failedTotal) ?></div>
           <div class="kpi-meta">
-            24h failed: <strong><?= number_format((int)($smtpTotals['failed_24h'] ?? 0)) ?></strong> &middot;
-            7d failed: <strong><?= number_format((int)($smtpTotals['failed_7d'] ?? 0)) ?></strong>
+            24h: <strong><?= number_format((int)($smtpTotals['failed_24h'] ?? 0)) ?></strong> &middot;
+            7d: <strong><?= number_format((int)($smtpTotals['failed_7d'] ?? 0)) ?></strong> &middot;
+            30d: <strong><?= number_format((int)($smtpTotals['failed_30d'] ?? 0)) ?></strong>
           </div>
         </div>
 
@@ -2004,7 +2138,171 @@ foreach ($storeFootprint as $sf) {
         </section>
       </div>
 
-      <!-- Purpose Table & Recipients Summary -->
+      <!-- Daily / Weekly / Monthly SMTP Delivery Reports -->
+      <section class="card" style="margin-bottom:16px;" aria-label="Daily Weekly Monthly SMTP Reports">
+        <div class="card-head">
+          <div>
+            <h3>Daily, Weekly &amp; Monthly SMTP Reports</h3>
+            <p class="card-sub">Interactive time-series telemetry showing sent emails, failed deliveries, unique users, and delivery rate across periods.</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+            <div class="period-tabs" role="tablist" aria-label="SMTP Report Period">
+              <button type="button" class="period-tab active" data-period="daily" onclick="switchSmtpReportPeriod('daily')">Daily (14d)</button>
+              <button type="button" class="period-tab" data-period="weekly" onclick="switchSmtpReportPeriod('weekly')">Weekly (10w)</button>
+              <button type="button" class="period-tab" data-period="monthly" onclick="switchSmtpReportPeriod('monthly')">Monthly (12m)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-hover-bar" id="smtp-chart-inspector">
+          <span style="font-weight:700;">Hover or tap any bar below to inspect period metrics</span>
+          <span class="mono" style="font-size:11.5px;color:var(--muted);">
+            <span style="color:var(--emerald);font-weight:800;">&#9632; Sent</span> &nbsp;
+            <span style="color:var(--red);font-weight:800;">&#9632; Failed</span>
+          </span>
+        </div>
+
+        <?php
+          $reportPeriods = [
+              'daily'   => ['title' => 'Daily Report (Last 14 UTC Days)', 'rows' => $smtpDailySeries],
+              'weekly'  => ['title' => 'Weekly Report (Last 10 Weeks)', 'rows' => $smtpWeeklySeries],
+              'monthly' => ['title' => 'Monthly Report (Last 12 Months)', 'rows' => $smtpMonthlySeries],
+          ];
+          foreach ($reportPeriods as $pId => $pInfo):
+            $seriesRows = $pInfo['rows'];
+            $maxSeriesVal = 1;
+            foreach ($seriesRows as $sr) {
+                $tVal = (int)($sr['sent'] ?? 0) + (int)($sr['failed'] ?? 0);
+                if ($tVal > $maxSeriesVal) $maxSeriesVal = $tVal;
+            }
+            $svgW = 760;
+            $svgH = 210;
+            $padL = 32;
+            $padR = 16;
+            $padT = 22;
+            $padB = 34;
+            $plotW = $svgW - $padL - $padR;
+            $plotH = $svgH - $padT - $padB;
+            $nCols = max(1, count($seriesRows));
+            $slotW = $plotW / $nCols;
+            $barW = max(16, min(36, $slotW * 0.56));
+        ?>
+          <div class="period-panel <?= $pId === 'daily' ? 'active' : '' ?>" id="smtp-period-<?= primex_console_h($pId) ?>">
+            <div class="chart-wrap">
+              <svg viewBox="0 0 <?= $svgW ?> <?= $svgH ?>" width="100%" height="210" style="min-width:520px;" role="img" aria-label="<?= primex_console_h($pInfo['title']) ?>">
+                <?php foreach ([0.25, 0.5, 0.75, 1.0] as $gridRatio):
+                  $gy = round($padT + $plotH * $gridRatio, 1);
+                ?>
+                  <line x1="<?= $padL ?>" y1="<?= $gy ?>" x2="<?= $svgW - $padR ?>" y2="<?= $gy ?>" stroke="#EEF2F6" stroke-width="1" stroke-dasharray="3 3" />
+                <?php endforeach; ?>
+                <?php foreach ($seriesRows as $idx => $sr):
+                  $sCnt = (int)($sr['sent'] ?? 0);
+                  $fCnt = (int)($sr['failed'] ?? 0);
+                  $totCnt = $sCnt + $fCnt;
+                  $uCnt = (int)($sr['unique_users'] ?? 0);
+                  $rateVal = (float)($sr['delivery_rate_pct'] ?? 100.0);
+                  $xCenter = $padL + ($slotW * $idx) + ($slotW / 2);
+                  $xLeft = round($xCenter - ($barW / 2), 1);
+                  $totH = $maxSeriesVal > 0 ? round(($totCnt / $maxSeriesVal) * ($plotH - 10), 1) : 0;
+                  $fH = ($totCnt > 0 && $fCnt > 0) ? max(3, round(($fCnt / $totCnt) * $totH, 1)) : 0;
+                  $sH = max(0, $totH - $fH);
+                  $yBase = $padT + $plotH;
+                  $ySent = round($yBase - $sH, 1);
+                  $yFail = round($ySent - $fH, 1);
+                  $delay = number_format($idx * 0.025, 3);
+                  $lblFull = (string)($sr['full_label'] ?? $sr['label'] ?? '');
+                ?>
+                  <g tabindex="0"
+                     onmouseenter="inspectSmtpPeriodBar(this)"
+                     onfocus="inspectSmtpPeriodBar(this)"
+                     data-period-label="<?= primex_console_h($lblFull) ?>"
+                     data-sent="<?= $sCnt ?>"
+                     data-failed="<?= $fCnt ?>"
+                     data-users="<?= $uCnt ?>"
+                     data-rate="<?= primex_console_h(number_format($rateVal, 1)) ?>">
+                    <title><?= primex_console_h($lblFull . ': ' . $sCnt . ' sent, ' . $fCnt . ' failed, ' . $uCnt . ' users (' . number_format($rateVal, 1) . '%)') ?></title>
+                    <?php if ($sH > 0): ?>
+                      <rect class="svg-col" x="<?= $xLeft ?>" y="<?= $ySent ?>" width="<?= round($barW, 1) ?>" height="<?= $sH ?>" rx="4" fill="#059669" style="animation-delay:<?= $delay ?>s" />
+                    <?php endif; ?>
+                    <?php if ($fH > 0): ?>
+                      <rect class="svg-col" x="<?= $xLeft ?>" y="<?= $yFail ?>" width="<?= round($barW, 1) ?>" height="<?= $fH ?>" rx="4" fill="#DC2626" style="animation-delay:<?= $delay ?>s" />
+                    <?php endif; ?>
+                    <?php if ($totCnt === 0): ?>
+                      <rect x="<?= $xLeft ?>" y="<?= $yBase - 2 ?>" width="<?= round($barW, 1) ?>" height="2" rx="1" fill="#E2E8F0" />
+                    <?php else: ?>
+                      <text x="<?= round($xCenter, 1) ?>" y="<?= max(12, $yFail - 5) ?>" text-anchor="middle" font-size="10" font-weight="700" fill="#334155"><?= $totCnt ?></text>
+                    <?php endif; ?>
+                    <text x="<?= round($xCenter, 1) ?>" y="<?= $svgH - 10 ?>" text-anchor="middle" font-size="10" font-weight="600" fill="#64748B"><?= primex_console_h($sr['label'] ?? '') ?></text>
+                  </g>
+                <?php endforeach; ?>
+              </svg>
+            </div>
+
+            <div class="tbl-wrap" style="max-height:280px;overflow-y:auto;">
+              <table class="data-tbl">
+                <thead>
+                  <tr><th><?= primex_console_h($pInfo['title']) ?></th><th>Sent</th><th>Failed</th><th>Unique Users</th><th>Delivery Rate</th></tr>
+                </thead>
+                <tbody>
+                  <?php foreach (array_reverse($seriesRows) as $sr):
+                    $srSent = (int)($sr['sent'] ?? 0);
+                    $srFail = (int)($sr['failed'] ?? 0);
+                    $srUsers = (int)($sr['unique_users'] ?? 0);
+                    $srRate = (float)($sr['delivery_rate_pct'] ?? 100.0);
+                  ?>
+                    <tr>
+                      <td data-label="Period" style="font-weight:700;color:var(--text);"><?= primex_console_h($sr['full_label'] ?? $sr['label'] ?? '') ?></td>
+                      <td data-label="Sent" class="num-cell" style="color:var(--emerald);"><?= number_format($srSent) ?></td>
+                      <td data-label="Failed" class="num-cell" style="color:<?= $srFail > 0 ? 'var(--red)' : 'var(--muted)' ?>;"><?= number_format($srFail) ?></td>
+                      <td data-label="Unique Users" class="num-cell"><?= number_format($srUsers) ?></td>
+                      <td data-label="Delivery Rate" class="num-cell">
+                        <span class="bar-track"><span class="bar-fill" style="width:<?= max(0, min(100, (int)round($srRate))) ?>%;background:<?= $srRate >= 90 ? 'var(--emerald)' : ($srRate >= 70 ? 'var(--amber)' : 'var(--red)') ?>;"></span></span>
+                        <?= primex_console_h(number_format($srRate, 1)) ?>%
+                      </td>
+                    </tr>
+                  <?php endforeach; ?>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        <?php endforeach; ?>
+      </section>
+
+      <!-- Sender Address Telemetry -->
+      <?php if (!empty($smtpBySender)): ?>
+        <section class="card" style="margin-bottom:16px;">
+          <div class="card-head">
+            <div>
+              <h3>Delivery Breakdown by Sender Email</h3>
+              <p class="card-sub">Sent vs. failed counts across configured purpose sender addresses.</p>
+            </div>
+            <span class="mono" style="font-size:11.5px;font-weight:700;color:var(--accent);"><?= count($smtpBySender) ?> Senders</span>
+          </div>
+          <div class="tbl-wrap">
+            <table class="data-tbl">
+              <thead>
+                <tr><th>Sender Address</th><th>Sent</th><th>Failed</th><th>Users</th><th>Delivery Rate</th><th>Last Used (UTC)</th></tr>
+              </thead>
+              <tbody>
+                <?php foreach ($smtpBySender as $sRow):
+                  $sRate = (float)($sRow['delivery_rate_pct'] ?? 100.0);
+                ?>
+                  <tr>
+                    <td data-label="Sender" class="mono" style="font-weight:700;color:var(--text);"><?= primex_console_h($sRow['sender_email'] ?? '') ?></td>
+                    <td data-label="Sent" class="num-cell" style="color:var(--emerald);"><?= number_format((int)($sRow['sent'] ?? 0)) ?></td>
+                    <td data-label="Failed" class="num-cell" style="color:<?= ((int)($sRow['failed'] ?? 0) > 0) ? 'var(--red)' : 'var(--muted)' ?>;"><?= number_format((int)($sRow['failed'] ?? 0)) ?></td>
+                    <td data-label="Users" class="num-cell"><?= number_format((int)($sRow['unique_users'] ?? 0)) ?></td>
+                    <td data-label="Rate" class="num-cell"><?= primex_console_h(number_format($sRate, 1)) ?>%</td>
+                    <td data-label="Last Used" class="mono" style="white-space:nowrap;"><?= primex_console_h(substr((string)($sRow['last_ts'] ?? ''), 0, 19)) ?></td>
+                  </tr>
+                <?php endforeach; ?>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      <?php endif; ?>
+
+      <!-- Purpose Table & Searchable Per-User Recipients Report -->
       <div class="analytics-grid">
         <section class="card">
           <div class="card-head">
@@ -2050,21 +2348,26 @@ foreach ($storeFootprint as $sf) {
         <section class="card">
           <div class="card-head">
             <div>
-              <h3>Recipients Summary</h3>
-              <p class="card-sub">Per-user email volume and purposes dispatched (top 100).</p>
+              <h3>Per-User Email Delivery Report</h3>
+              <p class="card-sub">Delivered vs. failed emails, delivery rate, and purposes per recipient (<?= number_format((int)($smtpTotals['total_recipients_count'] ?? count($smtpRecipients))) ?> tracked).</p>
             </div>
-            <span class="mono" style="font-size:11.5px;font-weight:700;color:var(--accent);"><?= count($smtpRecipients) ?> Users</span>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <input type="search" class="table-search" placeholder="Search user email or purpose..." oninput="filterConsoleTable('smtp-recipients-tbl', this.value)">
+              <span class="mono" style="font-size:11.5px;font-weight:700;color:var(--accent);"><?= count($smtpRecipients) ?> Shown</span>
+            </div>
           </div>
           <?php if (empty($smtpRecipients)): ?>
             <div class="empty-state">No recipient delivery records yet for this timeframe.</div>
           <?php else: ?>
-            <div class="tbl-wrap" style="max-height:380px;overflow-y:auto;">
-              <table class="data-tbl">
+            <div class="tbl-wrap" style="max-height:420px;overflow-y:auto;">
+              <table class="data-tbl" id="smtp-recipients-tbl">
                 <thead>
-                  <tr><th>User Email</th><th>Sent</th><th>Failed</th><th>Purposes</th></tr>
+                  <tr><th>User Email</th><th>Sent</th><th>Failed</th><th>Rate</th><th>Purposes</th></tr>
                 </thead>
                 <tbody>
-                  <?php foreach ($smtpRecipients as $rRow): ?>
+                  <?php foreach ($smtpRecipients as $rRow):
+                    $uRatePct = (float)($rRow['delivery_rate_pct'] ?? 100.0);
+                  ?>
                     <tr>
                       <td data-label="User Email">
                         <div style="font-weight:700;color:var(--text);word-break:break-all;"><?= primex_console_h($rRow['email'] ?? '') ?></div>
@@ -2072,6 +2375,7 @@ foreach ($storeFootprint as $sf) {
                       </td>
                       <td data-label="Sent" class="num-cell" style="color:var(--emerald);"><?= number_format((int)($rRow['sent'] ?? 0)) ?></td>
                       <td data-label="Failed" class="num-cell" style="color:<?= ((int)($rRow['failed'] ?? 0) > 0) ? 'var(--red)' : 'var(--muted)' ?>;"><?= number_format((int)($rRow['failed'] ?? 0)) ?></td>
+                      <td data-label="Rate" class="num-cell"><?= primex_console_h(number_format($uRatePct, 1)) ?>%</td>
                       <td data-label="Purposes" style="font-size:11.5px;color:var(--text-sec);"><?= primex_console_h($rRow['purposes_summary'] ?? '') ?></td>
                     </tr>
                   <?php endforeach; ?>
@@ -2087,7 +2391,7 @@ foreach ($storeFootprint as $sf) {
         <div class="card-head">
           <div>
             <h3>Failed Email Deliveries</h3>
-            <p class="card-sub">Exact failure stage, SMTP response code, recipient, and purpose for unsuccessful dispatches.</p>
+            <p class="card-sub">Exact failure stage, SMTP response code, sender alias, recipient, and purpose for unsuccessful dispatches.</p>
           </div>
           <span class="status-dot <?= count($smtpFailed) > 0 ? 'st-err' : 'st-ok' ?>"><i></i><?= count($smtpFailed) ?> Failed</span>
         </div>
@@ -2097,18 +2401,18 @@ foreach ($storeFootprint as $sf) {
           <div class="tbl-wrap" style="max-height:360px;overflow-y:auto;">
             <table class="data-tbl">
               <thead>
-                <tr><th>Time (UTC)</th><th>Recipient</th><th>Purpose</th><th>Stage / Code</th><th>Transport</th><th>Diagnostic Reason</th></tr>
+                <tr><th>Time (UTC)</th><th>Recipient</th><th>Sender</th><th>Purpose</th><th>Stage / Code</th><th>Diagnostic Reason</th></tr>
               </thead>
               <tbody>
                 <?php foreach ($smtpFailed as $fRow): ?>
                   <tr>
                     <td data-label="Time (UTC)" class="mono" style="white-space:nowrap;"><?= primex_console_h(substr((string)($fRow['ts'] ?? ''), 0, 19)) ?></td>
                     <td data-label="Recipient" style="font-weight:700;color:var(--text);word-break:break-all;"><?= primex_console_h($fRow['recipient_email'] ?? '') ?></td>
+                    <td data-label="Sender" class="mono" style="font-size:11.5px;color:var(--muted);"><?= primex_console_h($fRow['sender_email'] ?: 'default') ?></td>
                     <td data-label="Purpose" style="font-weight:700;color:var(--amber);"><?= primex_console_h($fRow['purpose_label'] ?? 'Other') ?></td>
                     <td data-label="Stage / Code" class="mono" style="white-space:nowrap;color:var(--red);font-weight:700;">
                       <?= primex_console_h($fRow['stage'] ?? 'FAILED') ?><?= !empty($fRow['smtp_code']) ? (' · ' . (int)$fRow['smtp_code']) : '' ?>
                     </td>
-                    <td data-label="Transport" class="mono" style="white-space:nowrap;"><?= primex_console_h($fRow['transport'] ?? 'SMTP') ?></td>
                     <td data-label="Reason" style="font-size:12px;color:var(--text-sec);"><?= primex_console_h($fRow['detail'] ?? 'Delivery failed') ?></td>
                   </tr>
                 <?php endforeach; ?>
@@ -2136,7 +2440,7 @@ foreach ($storeFootprint as $sf) {
           <div class="tbl-wrap" style="max-height:420px;overflow-y:auto;">
             <table class="data-tbl" id="smtp-feed-tbl">
               <thead>
-                <tr><th>Time (UTC)</th><th>Status</th><th>Recipient</th><th>Purpose</th><th>Subject / Reference</th><th>Transport</th></tr>
+                <tr><th>Time (UTC)</th><th>Status</th><th>Sender</th><th>Recipient</th><th>Purpose</th><th>Subject / Reference</th></tr>
               </thead>
               <tbody>
                 <?php foreach ($smtpRecent as $eRow): ?>
@@ -2146,6 +2450,7 @@ foreach ($storeFootprint as $sf) {
                     <td data-label="Status">
                       <span class="status-dot <?= $isSent ? 'st-ok' : 'st-err' ?>"><i></i><?= $isSent ? 'SENT' : 'FAILED' ?></span>
                     </td>
+                    <td data-label="Sender" class="mono" style="font-size:11.5px;color:var(--muted);"><?= primex_console_h($eRow['sender_email'] ?: 'default') ?></td>
                     <td data-label="Recipient" style="font-weight:600;color:var(--text);word-break:break-all;"><?= primex_console_h($eRow['recipient_email'] ?? '') ?></td>
                     <td data-label="Purpose" style="white-space:nowrap;font-weight:600;color:var(--text);"><?= primex_console_h($eRow['purpose_label'] ?? '') ?></td>
                     <td data-label="Subject" style="font-size:12px;color:var(--text-sec);">
@@ -2154,7 +2459,6 @@ foreach ($storeFootprint as $sf) {
                         <span class="mono" style="color:var(--accent);margin-left:4px;">[<?= primex_console_h($eRow['signal_id']) ?>]</span>
                       <?php endif; ?>
                     </td>
-                    <td data-label="Transport" class="mono" style="white-space:nowrap;"><?= primex_console_h($eRow['transport'] ?? 'SMTP') ?></td>
                   </tr>
                 <?php endforeach; ?>
               </tbody>
@@ -3078,6 +3382,60 @@ foreach ($storeFootprint as $sf) {
         var txt = (rows[i].textContent || '').toLowerCase();
         rows[i].style.display = (!needle || txt.indexOf(needle) !== -1) ? '' : 'none';
       }
+    }
+
+    function switchSmtpReportPeriod(period) {
+      var tabs = document.querySelectorAll('.period-tab[data-period]');
+      for (var i = 0; i < tabs.length; i++) {
+        var isMatch = tabs[i].getAttribute('data-period') === period;
+        tabs[i].classList.toggle('active', isMatch);
+      }
+      var panels = document.querySelectorAll('.period-panel');
+      for (var j = 0; j < panels.length; j++) {
+        panels[j].classList.toggle('active', panels[j].id === ('smtp-period-' + period));
+      }
+    }
+
+    function inspectSmtpPeriodBar(gEl) {
+      var box = document.getElementById('smtp-chart-inspector');
+      if (!box || !gEl) return;
+      var label = gEl.getAttribute('data-period-label') || '';
+      var sent = gEl.getAttribute('data-sent') || '0';
+      var failed = gEl.getAttribute('data-failed') || '0';
+      var users = gEl.getAttribute('data-users') || '0';
+      var rate = gEl.getAttribute('data-rate') || '100.0';
+      while (box.firstChild) box.removeChild(box.firstChild);
+
+      var left = document.createElement('span');
+      left.style.fontWeight = '800';
+      left.style.color = '#0F172A';
+      left.textContent = label + ' — ';
+
+      var sentSpan = document.createElement('span');
+      sentSpan.className = 'mono';
+      sentSpan.style.color = '#059669';
+      sentSpan.textContent = sent + ' sent';
+
+      var sep1 = document.createTextNode(' · ');
+      var failSpan = document.createElement('span');
+      failSpan.className = 'mono';
+      failSpan.style.color = Number(failed) > 0 ? '#DC2626' : '#64748B';
+      failSpan.textContent = failed + ' failed';
+
+      var sep2 = document.createTextNode(' · ' + users + ' unique users');
+      left.appendChild(sentSpan);
+      left.appendChild(sep1);
+      left.appendChild(failSpan);
+      left.appendChild(sep2);
+
+      var right = document.createElement('span');
+      right.className = 'mono';
+      right.style.fontWeight = '700';
+      right.style.color = '#2563EB';
+      right.textContent = 'Delivery Rate: ' + rate + '%';
+
+      box.appendChild(left);
+      box.appendChild(right);
     }
   </script>
 </body>

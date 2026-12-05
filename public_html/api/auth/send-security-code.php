@@ -49,7 +49,13 @@ if ($action === 'forgot_password') {
         $otpRes = primex_issue_scoped_otp($supabase, 'forgot_password', $email, 600);
         if (!empty($otpRes['success']) && !empty($otpRes['code'])) {
             $firstName = trim((string)($profile['first_name'] ?? ''));
-            $tpl = primex_email_template_security_code($firstName, 'Password Reset Verification', (string)$otpRes['code'], 10);
+            $tpl = primex_email_template_security_code(
+                $firstName,
+                'Password Reset Verification',
+                (string)$otpRes['code'],
+                10,
+                'Password Reset Verification Code'
+            );
             $mailRes = primex_send_templated_email($email, $tpl, null, [
                 'purpose' => 'forgot_password',
                 'user_id' => (string)($profile['id'] ?? ''),
@@ -122,7 +128,19 @@ if (empty($otpRes['success']) || empty($otpRes['code'])) {
     sendError('OTP_GENERATION_FAILED', 'Unable to generate verification code right now. Please try again.', 500);
 }
 
-$tpl = primex_email_template_security_code($firstName, $purposeLabel, (string)$otpRes['code'], 10);
+$customSubjects = [
+    'forgot_pin'      => 'Withdrawal PIN Reset Verification',
+    'change_pin'      => 'Confirm Your Withdrawal PIN Change',
+    'change_password' => 'Password Change Verification Code',
+    'change_email'    => 'Confirm Your Email Address Change',
+];
+$tpl = primex_email_template_security_code(
+    $firstName,
+    $purposeLabel,
+    (string)$otpRes['code'],
+    10,
+    (string)($customSubjects[$action] ?? '')
+);
 $mailRes = primex_send_templated_email($targetEmail, $tpl, null, [
     'purpose' => $action,
     'user_id' => $userId,

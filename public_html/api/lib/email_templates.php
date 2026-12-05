@@ -80,7 +80,7 @@ if (!function_exists('primex_email_layout')) {
             . '<tr><td style="padding:20px 28px;background-color:#F8FAFC;border-top:1px solid #EEF1F6;">'
             . $safeFooterNote
             . '<p style="margin:0;font-size:12px;line-height:1.55;color:#6B7280;">&copy; ' . $year . ' <strong>Prime X Capital</strong> &middot; <a href="' . $safeUrl . '" style="color:#0052FF;text-decoration:none;font-weight:600;">' . $safeUrl . '</a></p>'
-            . '<p style="margin:6px 0 0;font-size:11px;line-height:1.5;color:#9CA3AF;">Automated system email from no-reply@prime-x-capital.com. Please do not reply directly to this message.</p>'
+            . '<p style="margin:6px 0 0;font-size:11px;line-height:1.5;color:#9CA3AF;">Automated account &amp; security notification from Prime X Capital. For assistance contact support@prime-x-capital.com.</p>'
             . '</td></tr>'
             . '</table>'
             . '</td></tr></table>'
@@ -93,7 +93,7 @@ if (!function_exists('primex_email_template_verify_email')) {
         $greeting = $recipientName !== '' ? ('Hello ' . $recipientName . ',') : 'Hello,';
         $safeGreeting = primex_email_escape($greeting);
         $safeUrl = primex_email_escape($verifyUrl);
-        $subject = 'Confirm your Prime X Capital email';
+        $subject = 'Verify Your Prime X Capital Account';
 
         $bodyHtml = ''
             . '<p style="margin:0 0 14px;font-size:14.5px;line-height:1.65;color:#374151;">' . $safeGreeting . '</p>'
@@ -136,7 +136,7 @@ if (!function_exists('primex_email_template_signup_code')) {
         $greeting = $recipientName !== '' ? ('Hello ' . $recipientName . ',') : 'Hello,';
         $safeGreeting = primex_email_escape($greeting);
         $safeCode = primex_email_escape($code);
-        $subject = "Sign-Up Verification — Verification Code ({$code}) | Prime X Capital";
+        $subject = 'Verify Your Prime X Capital Account';
 
         $bodyHtml = ''
             . '<p style="margin:0 0 14px;font-size:14.5px;line-height:1.65;color:#374151;">' . $safeGreeting . '</p>'
@@ -177,7 +177,7 @@ if (!function_exists('primex_email_template_reset_password')) {
         $greeting = $recipientName !== '' ? ('Hello ' . $recipientName . ',') : 'Hello,';
         $safeGreeting = primex_email_escape($greeting);
         $safeUrl = primex_email_escape($resetUrl);
-        $subject = 'Reset your Prime X Capital password';
+        $subject = 'Password Reset Verification Code';
 
         $bodyHtml = ''
             . '<p style="margin:0 0 14px;font-size:14.5px;line-height:1.65;color:#374151;">' . $safeGreeting . '</p>'
@@ -429,7 +429,7 @@ if (!function_exists('primex_email_template_withdrawal_requested')) {
         $safeId = primex_email_escape($withdrawalId);
         $safeTime = primex_email_escape($submittedAtUtc);
         $safeUrl = primex_email_escape($historyUrl);
-        $subject = "Withdrawal request received ({$formattedAmount}) — Prime X Capital";
+        $subject = 'Withdrawal Confirmation';
 
         $bodyHtml = ''
             . '<p style="margin:0 0 14px;font-size:14.5px;line-height:1.65;color:#374151;">' . $safeGreeting . '</p>'
@@ -733,13 +733,14 @@ if (!function_exists('primex_email_template_security_code')) {
         string $recipientName,
         string $purposeLabel,
         string $code,
-        int $expiresMinutes = 10
+        int $expiresMinutes = 10,
+        string $customSubject = ''
     ): array {
         $greeting = $recipientName !== '' ? ('Hello ' . $recipientName . ',') : 'Hello,';
         $safeGreeting = primex_email_escape($greeting);
         $safePurpose = primex_email_escape($purposeLabel !== '' ? $purposeLabel : 'Account Security Action');
         $safeCode = primex_email_escape($code);
-        $subject = "{$purposeLabel} — Verification Code ({$code}) | Prime X Capital";
+        $subject = trim($customSubject) !== '' ? trim($customSubject) : "{$purposeLabel} — Verification Code | Prime X Capital";
 
         $bodyHtml = ''
             . '<p style="margin:0 0 14px;font-size:14.5px;line-height:1.65;color:#374151;">' . $safeGreeting . '</p>'
@@ -776,5 +777,121 @@ if (!function_exists('primex_email_template_security_code')) {
         return ['subject' => $subject, 'html' => $html, 'text' => $text];
     }
 }
+
+if (!function_exists('primex_email_template_login_code')) {
+    function primex_email_template_login_code(
+        string $recipientName,
+        string $code,
+        int $expiresMinutes = 10
+    ): array {
+        return primex_email_template_security_code(
+            $recipientName,
+            'Account Login Verification',
+            $code,
+            $expiresMinutes,
+            'Your Prime X Capital Login Code'
+        );
+    }
+}
+
+if (!function_exists('primex_email_template_new_device_alert')) {
+    function primex_email_template_new_device_alert(
+        string $recipientName,
+        string $deviceInfo,
+        string $ipAddress,
+        string $detectedAtUtc,
+        string $securityUrl
+    ): array {
+        $greeting = $recipientName !== '' ? ('Hello ' . $recipientName . ',') : 'Hello,';
+        $safeGreeting = primex_email_escape($greeting);
+        $safeDevice = primex_email_escape($deviceInfo !== '' ? $deviceInfo : 'Unrecognized browser or device');
+        $safeIp = primex_email_escape($ipAddress !== '' ? $ipAddress : 'Unavailable');
+        $safeTime = primex_email_escape($detectedAtUtc);
+        $safeUrl = primex_email_escape($securityUrl);
+        $subject = 'New Device Login Alert';
+
+        $bodyHtml = ''
+            . '<p style="margin:0 0 14px;font-size:14.5px;line-height:1.65;color:#374151;">' . $safeGreeting . '</p>'
+            . '<p style="margin:0 0 18px;font-size:14.5px;line-height:1.65;color:#374151;">A sign-in to your <strong>Prime X Capital</strong> account was detected from a new device or network.</p>'
+            . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 20px;background-color:#F7F8FA;border:1px solid #EEF1F6;border-radius:12px;">'
+            . '<tr><td style="padding:16px;font-size:13px;line-height:1.75;color:#374151;">'
+            . '<strong>Device:</strong> ' . $safeDevice . '<br>'
+            . '<strong>IP Address:</strong> <span style="font-family:monospace;">' . $safeIp . '</span><br>'
+            . '<strong>Time (UTC):</strong> ' . $safeTime
+            . '</td></tr></table>'
+            . '<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 18px;"><tr><td>'
+            . '<a href="' . $safeUrl . '" style="display:inline-block;padding:14px 26px;background-color:#0052FF;color:#FFFFFF;font-size:14px;font-weight:700;text-decoration:none;border-radius:12px;">Review Account Security</a>'
+            . '</td></tr></table>'
+            . '<p style="margin:0;font-size:12.5px;line-height:1.55;color:#6B7280;">If this was you, no action is needed. If you do not recognize this activity, reset your password and withdrawal PIN immediately.</p>';
+
+        $html = primex_email_layout(
+            'New Device Sign-In Detected',
+            'Security notification: a new device signed in to your Prime X Capital account.',
+            $bodyHtml,
+            'Keep your Prime X Capital credentials confidential at all times.',
+            'NEW DEVICE ALERT',
+            '#D97706',
+            '#FFFBEB'
+        );
+
+        $text = "{$greeting}\n\n"
+            . "A sign-in to your Prime X Capital account was detected from a new device.\n"
+            . "Device: {$deviceInfo}\n"
+            . "IP Address: {$ipAddress}\n"
+            . "Time: {$detectedAtUtc}\n\n"
+            . "Review account security: {$securityUrl}\n\n"
+            . "Prime X Capital\nhttps://prime-x-capital.com";
+
+        return ['subject' => $subject, 'html' => $html, 'text' => $text];
+    }
+}
+
+if (!function_exists('primex_email_template_security_alert')) {
+    function primex_email_template_security_alert(
+        string $recipientName,
+        string $alertSummary,
+        string $occurredAtUtc,
+        string $securityUrl
+    ): array {
+        $greeting = $recipientName !== '' ? ('Hello ' . $recipientName . ',') : 'Hello,';
+        $safeGreeting = primex_email_escape($greeting);
+        $safeSummary = primex_email_escape($alertSummary !== '' ? $alertSummary : 'A security-sensitive event occurred on your account.');
+        $safeTime = primex_email_escape($occurredAtUtc);
+        $safeUrl = primex_email_escape($securityUrl);
+        $subject = 'Important Security Notification';
+
+        $bodyHtml = ''
+            . '<p style="margin:0 0 14px;font-size:14.5px;line-height:1.65;color:#374151;">' . $safeGreeting . '</p>'
+            . '<p style="margin:0 0 18px;font-size:14.5px;line-height:1.65;color:#374151;">This is an important security notice regarding your <strong>Prime X Capital</strong> account.</p>'
+            . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 20px;background-color:#FEF2F2;border:1px solid #FECACA;border-radius:12px;">'
+            . '<tr><td style="padding:16px;font-size:13px;line-height:1.75;color:#7F1D1D;">'
+            . '<strong>Security Event:</strong> ' . $safeSummary . '<br>'
+            . '<strong>Recorded At:</strong> ' . $safeTime
+            . '</td></tr></table>'
+            . '<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 18px;"><tr><td>'
+            . '<a href="' . $safeUrl . '" style="display:inline-block;padding:14px 26px;background-color:#0052FF;color:#FFFFFF;font-size:14px;font-weight:700;text-decoration:none;border-radius:12px;">Open Security Center</a>'
+            . '</td></tr></table>';
+
+        $html = primex_email_layout(
+            'Important Security Notification',
+            'Important security activity notice for your Prime X Capital account.',
+            $bodyHtml,
+            'If you did not authorize this activity, contact Prime X Capital support immediately.',
+            'SECURITY ALERT',
+            '#DC2626',
+            '#FEF2F2'
+        );
+
+        $text = "{$greeting}\n\n"
+            . "Important Security Notification for Prime X Capital:\n"
+            . "Event: {$alertSummary}\n"
+            . "Time: {$occurredAtUtc}\n\n"
+            . "Open Security Center: {$securityUrl}\n\n"
+            . "Prime X Capital\nhttps://prime-x-capital.com";
+
+        return ['subject' => $subject, 'html' => $html, 'text' => $text];
+    }
+}
+
 
 
